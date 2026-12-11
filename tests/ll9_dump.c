@@ -72,7 +72,7 @@ static void edges_case(const u8 *bp, int type, int mode)
     zlsnum = 1;
     for (i = 0; i < 256; i++) heap[i] = heap0[i];
     zxx19 = heap;
-    printf("CASE 2 %d %d %ld 0 %d %d zxx4=%d zxx17=0 zxx20=%d zcnt=%d zlsnum2=%d", type, (int)ship_off[type], (long)(v - ship_blob), clip_h, mode, zxx4, zxx20, zcnt, zlsnum2);
+    printf("CASE 2 %d %d %ld 0 %d %d zxx4=%d zxx17=0 zxx20=%d zcnt=%d zlsnum2=%d exact=%d", type, (int)ship_off[type], (long)(v - ship_blob), clip_h, mode, zxx4, zxx20, zcnt, zlsnum2, ship_exact);
     hex("xx3", xx3, 258); hex("zk3", zk3, 16); hex("heap", heap0, 256); hex("zx12", zx12, 6); hex("zx15", zx15, 6);
     printf("\n");
     ship_dbg_skip = (u8)((rnd() % 4) == 0 ? 2 : 0);
@@ -113,6 +113,7 @@ int main(int argc, char **argv)
         const u8 *bp = SHIP_BP(type), *v;
         static u8 cplan[48];
         kind = k % 3;                                    /* 0 = caras, 1 = vertices, 2 = aristas */
+        ship_exact = (u8)((k / 3) & 1);                  /* alterna la aritmetica del original y la exacta (ship_exact) */
         if (kind == 2) mode = (int)(rnd() % 2);
         if (mode == 6 && kind == 1) {                    /* plano propio: dos vertices con coordenadas diminutas (profundidades 0..8) */
             int nv = 1 + (int)(rnd() % 3);
@@ -159,8 +160,8 @@ int main(int argc, char **argv)
             zxx20 = bp[8];
             v = 0;
         }
-        printf("CASE %d %d %d %ld %d %d %d zxx4=%d zxx17=%d zxx20=%d", kind, type, (int)ship_off[type], v ? (long)(v - ship_blob) : 0L, view_yscale, view_cy, mode,
-               zxx4, zxx17, zxx20);
+        printf("CASE %d %d %d %ld %d %d %d zxx4=%d zxx17=%d zxx20=%d exact=%d", kind, type, (int)ship_off[type], v ? (long)(v - ship_blob) : 0L, view_yscale, view_cy, mode,
+               zxx4, zxx17, zxx20, ship_exact);
         hex("zxx16", zxx16, 18); hex("zxx18", zxx18, 9); hex("zk3", zk3, 16); hex("zx12", zx12, 6); hex("zx15", zx15, 6);
         hex("inwk", inwk, NI); hex("xx3", xx3, 258);
         if (custom) hex("plan", cplan, 48);

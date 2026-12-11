@@ -9,7 +9,7 @@ La LLM actúa como experta en Sinclair QL, Apple II, C y ensamblador de 6502 y 6
 - `docs/HARDWARE_QL.md` — pantalla modos 4 y 8 (y cuándo se cambia), consola, `KEYROW`, joystick, `BEEP` por IPC, trap #3, disco y unidad del juego, `_envsetup`.
 - `docs/HALLAZGOS.md` — comportamientos y fallos del original que se reproducen (acarreos de `DORND`, `LOIN`, `MT17`, láser, daños, TACTICS...). **Consultar antes de portar o tocar una rutina.**
 - `docs/DECISIONES.md` — rutinas «no necesarias», decisiones de diseño y mejoras propias retiradas (y cómo recuperarlas).
-- `docs/OPTIMIZAR.md` — mediciones de FPS, perfil con sQLux y cambios de rendimiento; `docs/ESTRELLAS.md` — polvo estelar: algoritmo del original y versión propia (C y ensamblador); `docs/PLANETA.md` — dibujo del planeta (contorno, meridianos y cráter como poligonales; `arcs.c`, `ql_arcs.asm`, `ASM_ARCS`), medidas y límite; `docs/SIMULACION.md` — MVEIT, TIDY, TACTICS y HITCH: descripción funcional y versión propia (`sim.c`, `ql_sim.asm`; `SIM_NATIVE`, `ASM_SIM`).
+- `docs/DECISIONES.md` incluye también la aritmética exacta de LL9 (`ship_exact`, `LL9_EXACT`: quita la «gelatina» de las naves al girar); `docs/OPTIMIZAR.md` — mediciones de FPS, perfil con sQLux y cambios de rendimiento; `docs/ESTRELLAS.md` — polvo estelar: algoritmo del original y versión propia (C y ensamblador); `docs/PLANETA.md` — dibujo del planeta (contorno, meridianos y cráter como poligonales; `arcs.c`, `ql_arcs.asm`, `ASM_ARCS`), medidas y límite; `docs/SIMULACION.md` — MVEIT, TIDY, TACTICS y HITCH: descripción funcional y versión propia (`sim.c`, `ql_sim.asm`; `SIM_NATIVE`, `ASM_SIM`).
 
 ## 1. Resumen
 

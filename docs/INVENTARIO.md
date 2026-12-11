@@ -179,7 +179,7 @@ Columnas: *Portadas* = verificadas + no verificables + pendientes de verificar (
 | DOEXP | Draw an exploding ship | verificada | `doexp` | make test_draw (CPIX con X, Y y COL; monton, INWK+31 y RAND); el color de las particulas (azul/rojo/fuzzy/otro del Apple II) se muestra como cian/rojo/amarillo/blanco |
 | exlook | A table to shift X left by one place when X is 0 or 1 | no-necesaria |  | tabla de EXNO (sonido de explosion): el sonido ya esta en sound.c |
 | SHPPT | Draw a distant ship as a point rather than a full wireframe | verificada | `ship_shppt` |  |
-| LL9 | Draw ship: Check if ship is exploding, check if ship is in front | verificada | `ship_ll9` |  |
+| LL9 | Draw ship: Check if ship is exploding, check if ship is in front | verificada | `ship_ll9` | en el juego con ship_exact (LL9_EXACT: productos y cocientes exactos, mejora propia; make test_ll9prec); verificada sin el |
 
 ## Drawing suns (3 portadas de 3)
 

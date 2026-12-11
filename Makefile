@@ -31,6 +31,10 @@ SIM_NATIVE ?= 1
 ASM_SIM ?= 1
 SIMDEF = $(if $(SIM_NATIVE),-DSIM_NATIVE)
 ASMDEF += $(SIMDEF) $(if $(SIM_NATIVE),$(if $(ASM_SIM),-DASM_SIM))
+# LL9 con productos y cocientes exactos (mejora propia: las naves no "tiemblan" al girar por los logaritmos de FMLTU/LL28; src/ship3d.c,
+# ship_exact): make LL9_EXACT= para la aritmetica del original. Las pruebas contra el 6502 se compilan sin el
+LL9_EXACT ?= 1
+SIMDEF += $(if $(LL9_EXACT),-DLL9_EXACT)
 # Version sin sonido: snd_ipc no hace nada (ni IPC, ni ZX8302, ni ROM): make NOSOUND=1 (por defecto con sonido; era para detectar un bug al usar MT.IPCOM)
 NOSOUND ?=
 # Sin el reloj de 50 Hz (MT.LPOLL) ni el limite de fps: make NOTICK=1 (diagnostico de cuelgues; por defecto con reloj)
@@ -189,7 +193,7 @@ clean:
 
 # ==== 4. Pruebas ==========================================================================================
 
-test_all: test test_keys test_sound test_universe test_save test_game test_shipview test_space test_dashpng test_bres test_lineasm test_ellipse test_nativeview test_arcs test_ellasm test_dust test_ll9asm test_ellrows test_ellrowsasm test_putsasm test_mode4asm test_dustasm test_sim test_simasm test_arcsasm
+test_all: test test_keys test_sound test_universe test_save test_game test_shipview test_space test_dashpng test_bres test_lineasm test_ellipse test_nativeview test_arcs test_ellasm test_dust test_ll9asm test_ll9prec test_ellrows test_ellrowsasm test_putsasm test_mode4asm test_dustasm test_sim test_simasm test_arcsasm
 
 # Compara el codigo de c68 (-int=16 -O) con el del PC bajo qemu (necesita c68, gcc-m68k-linux-gnu y qemu-user; ver tools/c68_check/run.sh)
 c68_check:
@@ -336,7 +340,12 @@ test_ellrowsasm:
 test_ll9asm:
 	python3 tools/gen_lltab.py
 	gcc -std=c89 -pedantic -Wall -O2 -Isrc -o tests/ll9_dump tests/ll9_dump.c src/ship3d.c src/shipdata.c src/ship_math.c src/state.c src/emath.c src/lines.c src/gfx.c src/plat_host.c -lm
-	python3 tools/test_ll9asm.py 300 1
+	python3 tools/test_ll9asm.py 600 1
+
+# Precision de LL9 (ship_exact): error de cada vertice frente a la proyeccion ideal, con la aritmetica del original y la exacta
+test_ll9prec:
+	gcc -std=c89 -pedantic -Wall -O2 -Isrc -o tests/test_ll9prec tests/test_ll9prec.c src/ship3d.c src/shipdata.c src/ship_math.c src/state.c src/emath.c src/lines.c src/gfx.c src/plat_host.c -lm
+	./tests/test_ll9prec
 
 # Vista nativa de vuelo: sol por filas (invariante pantalla = tramos), planeta (salto de redibujado), anillos del tunel y borrado exacto
 test_nativeview:

@@ -8,6 +8,9 @@
 ; intercaladas en _ql_lltab (src/ql_lltab.asm, 4 bytes por entrada: log, logL, alogh, 0): a5 = tabla; el indice es i*4 (el modo indexado solo
 ; tiene un desplazamiento de 8 bits). Las subrutinas trabajan en registros:
 ;   fmltu: d0 = a, d1 = Q (bytes, palabra baja limpia) -> d0 = resultado (palabra limpia); destruye d1-d4.
+;          Con _ship_exact != 0 (mejora propia, ship3d.c): (a * Q + 128) / 256 con mulu en vez de los logaritmos.
+;   divx : d0.w = n, d3.w = z (16 bits) -> d0 = R, d5 = U con U:R = (256 * n + z / 2) / z; z = 0 o >= $8000: 50, 50. Destruye d1, d2.
+;          Proyeccion exacta (_ship_exact != 0): sustituye a LL57..LL61/LL28 (sin reducir X, Y, Z a 8 bits).
 ;   ll38 : d0 = A (signo en el bit 7), d1 = Q, d2 = R, d3 = S -> d0 = resultado, d3 = S nuevo, C = acarreo (em_carry); destruye solo d0 y d3.
 ;   ll28n: d0 = a (< Q), d1 = Q -> d0 = 256 * a / Q; destruye d1-d4.
 ;   ll61 : d0 = a, d1 = Q (U = 0 al entrar) -> d0 = R, d5 = U; destruye d1-d4, d6.
@@ -19,6 +22,8 @@
 
 ; ---------------------------------------------------------------------------------------------------------- subrutinas
 fmltu:
+	tst.b	_ship_exact
+	bne	fmx
 	tst.b	d0
 	beq	fm0
 	tst.b	d1
@@ -39,6 +44,36 @@ fmltu:
 	rts
 fm0:
 	moveq	#0,d0
+	rts
+fmx:
+	mulu	d1,d0			; a * Q < 65536: palabra alta a cero
+	add.w	#128,d0
+	lsr.w	#8,d0
+	rts
+
+divx:
+	tst.w	d3
+	beq	dxbad
+	moveq	#0,d1
+	move.w	d0,d1
+	lsl.l	#8,d1
+	moveq	#0,d2
+	move.w	d3,d2
+	lsr.w	#1,d2
+	add.l	d2,d1			; 256 * n + z / 2
+	divu	d3,d1
+	bvs	dxbad			; cociente > $FFFF
+	tst.w	d1
+	bmi	dxbad			; >= $8000 (como el BMI LL84 de LL61)
+	moveq	#0,d0
+	move.b	d1,d0
+	lsr.w	#8,d1
+	moveq	#0,d5
+	move.b	d1,d5
+	rts
+dxbad:
+	moveq	#50,d0
+	moveq	#50,d5
 	rts
 
 ll38:
@@ -457,6 +492,12 @@ v56j:
 	move.b	_zx15+4,d1
 	lsl.w	#8,d1
 	move.b	_zx15+3,d1		; d1 = Y de 16 bits
+	tst.b	_ship_exact
+	beq	v57
+	move.w	d1,d6			; proyeccion exacta: d6 = Y, d4 = Z (v69 no los toca)
+	move.w	d3,d4
+	bsr	divx
+	bra	v69
 v57:					; mientras algun valor pase de 8 bits, los tres se dividen entre 2
 	move.w	d0,d2
 	or.w	d1,d2
@@ -503,6 +544,13 @@ v62:
 	subx.b	d5,d1
 	move.b	d1,1(a4,d3.w)
 v66:
+	tst.b	_ship_exact
+	beq	v66l
+	move.w	d6,d0
+	move.w	d4,d3
+	bsr	divx
+	bra	v68
+v66l:
 	moveq	#0,d0
 	move.b	_zx15+3,d0
 	moveq	#0,d1

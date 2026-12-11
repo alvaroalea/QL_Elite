@@ -120,7 +120,7 @@ class CPU:
     def cond(self, op):
         n, z, v, c = self.n, self.z, self.v, self.c
         return {'beq': z, 'bne': not z, 'bpl': not n, 'bmi': n, 'bcs': c, 'bcc': not c, 'bhi': (not c) and (not z),
-                'bls': c or z, 'bge': n == v, 'blt': n != v, 'bgt': (not z) and n == v, 'ble': z or n != v, 'bra': 1}[op]
+                'bls': c or z, 'bvs': v, 'bvc': not v, 'bge': n == v, 'blt': n != v, 'bgt': (not z) and n == v, 'ble': z or n != v, 'bra': 1}[op]
 
     @staticmethod
     def split_size(op, default):
@@ -308,7 +308,7 @@ class CPU:
                 i = int(args[0][1]); w = (self.d[i] - 1) & 0xFFFF
                 self.d[i] = (self.d[i] & ~0xFFFF) | w
                 if w != 0xFFFF: pc = self.labels[args[1]]
-            elif base in ('bra', 'beq', 'bne', 'bpl', 'bmi', 'bcs', 'bcc', 'bhi', 'bls', 'bge', 'blt', 'bgt', 'ble'):
+            elif base in ('bra', 'beq', 'bne', 'bpl', 'bmi', 'bcs', 'bcc', 'bhi', 'bls', 'bvs', 'bvc', 'bge', 'blt', 'bgt', 'ble'):
                 if self.cond(base): pc = self.labels[args[0]]
             else:
                 raise ValueError('instruccion no soportada: ' + op)

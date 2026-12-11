@@ -11,7 +11,7 @@ SEED = sys.argv[2] if len(sys.argv) > 2 else '1'
 SRC = open('src/ql_ll9.asm').read() if not os.environ.get('LL9ASM') else open(os.environ['LL9ASM']).read()
 TAB = open('src/ql_lltab.asm').read()
 
-SYMS = {'_zxx19': 4, '_zlsnum': 1, '_zlsnum2': 1, '_zcnt2': 1, '_screen': 4, '_ship_dbg_skip': 1, '_clip_h': 2, '_ql_edge_v': 4, '_zxx0': 4, '_zxx4': 1, '_zxx17': 1, '_zxx20': 1, '_zcnt': 1, '_zT': 1, '_zxx16': 18, '_zxx18': 9, '_zx12': 6, '_zx15': 6,
+SYMS = {'_ship_exact': 1, '_zxx19': 4, '_zlsnum': 1, '_zlsnum2': 1, '_zcnt2': 1, '_screen': 4, '_ship_dbg_skip': 1, '_clip_h': 2, '_ql_edge_v': 4, '_zxx0': 4, '_zxx4': 1, '_zxx17': 1, '_zxx20': 1, '_zcnt': 1, '_zT': 1, '_zxx16': 18, '_zxx18': 9, '_zx12': 6, '_zx15': 6,
         '_zk3': 16, '_xx3': 258, '_inwk': 37, '_view_yscale': 2, '_view_cy': 2}
 BLOB_ADDR, TAB_ADDR, HEAP_ADDR = 0x4000, 0x8000, 0x9000
 
@@ -59,6 +59,7 @@ while i < len(out) and out[i].startswith('CASE'):
     dec = lambda n: int(inp[n])                          # los numericos van en decimal en la linea; los hex van sin 0x
     # los campos numericos de la cabecera (zxx4, zxx17, zxx20) salen en decimal: se releen de la linea
     nums = dict(re.findall(r'(zxx4|zxx17|zxx20|zcnt|zlsnum2)=(\d+)', out[i - 2]))
+    setb('_ship_exact', bytes([int(re.search(r'exact=(\d)', out[i - 2]).group(1))]))
     setb('_zxx4', bytes([int(nums['zxx4'])])); setb('_zxx17', bytes([int(nums['zxx17'])])); setb('_zxx20', bytes([int(nums['zxx20'])]))
     if kind != 2:
         setb('_zxx16', bytes.fromhex(inp['zxx16'])); setb('_zxx18', bytes.fromhex(inp['zxx18']))

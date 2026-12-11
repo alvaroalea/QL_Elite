@@ -10,6 +10,58 @@ u8 zxx18[9];
 u8 xx3[258];
 u8 ship_c_in;
 
+/* Precision propia de LL9 (mejora, no esta en el original): FMLTU y LL28 del original multiplican y dividen con logaritmos y el resultado
+   sale de alogh (256 escalones de 2^(1/32), ~2,2 %): hasta 6 unidades de error sobre 255, distinto en cada vertice, y la nave "tiembla
+   como gelatina" al girar. Con ship_exact = 1 la matriz, LL51 y la proyeccion usan productos y cocientes exactos redondeados, y la
+   proyeccion divide X e Y de 16 bits entre Z de 16 bits sin reducirlos antes a 8 bits (LL57). El ensamblador (ql_ll9.asm) lee la misma
+   variable. Las pruebas contra el 6502 se compilan sin LL9_EXACT (ship_exact = 0). Ver docs/HALLAZGOS.md */
+#ifdef LL9_EXACT
+u8 ship_exact = 1;
+#else
+u8 ship_exact = 0;
+#endif
+
+/* FMLTU: A * Q / 256 */
+static u8 ll_mul(u8 a)
+{
+    if (!ship_exact) return em_fmltu(a);
+    return (u8)((EM_MUL8(a, zQ) + 128) >> 8);
+}
+
+/* LL28: R = 256 * A / Q (A >= Q: 255 y C = 1) */
+static void ll_div(u8 a)
+{
+    unsigned long q;
+    if (!ship_exact || a >= zQ) { em_ll28(a); return; }
+    em_carry = 0;
+    q = (((unsigned long)a << 8) + (zQ >> 1)) / zQ;
+    zR = (u8)q;
+}
+
+/* matriz XX16 (LL28 con Q = 197, 8 veces por nave): tabla de 256 * a / 197 redondeado, para no llamar a .Xuldiv en el QL */
+static u8 div197[197], div197_ok;
+static void ll_div197(u8 a)
+{
+    if (!ship_exact || a >= 197) { zQ = 197; em_ll28(a); return; }
+    if (!div197_ok) {
+        int i;
+        for (i = 0; i < 197; i++) div197[i] = (u8)((((unsigned long)i << 8) + 98) / 197);
+        div197_ok = 1;
+    }
+    em_carry = 0;
+    zR = div197[a];
+}
+
+/* proyeccion exacta: U:R = 256 * n / z redondeado; z = 0 o cociente >= $8000: U = R = 50 (como LL84 de LL61) */
+static void ll_divx(unsigned n, unsigned z)
+{
+    unsigned long q;
+    if (z == 0) { zR = 50; zU = 50; return; }
+    q = (((unsigned long)n << 8) + (z >> 1)) / z;
+    if (q >= 0x8000UL) { zR = 50; zU = 50; return; }
+    zR = (u8)q; zU = (u8)(q >> 8);
+}
+
 u8 ship_dbg_skip = 0;                          /* DEBUG (SHIFT-D): bit 0 = sin matematicas de LL9, bit 1 = sin dibujo de lineas */
 #ifdef DEBUG
 static void default_loin(void) { if (!(ship_dbg_skip & 2)) loin_draw(zx15[0], zx15[1], zx15[2], zx15[3], C_WHITE); }
@@ -55,11 +107,11 @@ void ship_ll51(void)
 {
     u8 x = 0, y = 0, a;
     do {
-        zQ = zx15[0]; zT = em_fmltu(zxx16[x]);
+        zQ = zx15[0]; zT = ll_mul(zxx16[x]);
         zS = (u8)(zx15[1] ^ zxx16[x + 1]);
-        zQ = zx15[2]; a = em_fmltu(zxx16[x + 2]); zQ = a; zR = zT;
+        zQ = zx15[2]; a = ll_mul(zxx16[x + 2]); zQ = a; zR = zT;
         zT = em_ll38((u8)(zx15[3] ^ zxx16[x + 3]));
-        zQ = zx15[4]; a = em_fmltu(zxx16[x + 4]); zQ = a; zR = zT;
+        zQ = zx15[4]; a = ll_mul(zxx16[x + 4]); zQ = a; zR = zT;
         a = em_ll38((u8)(zx15[5] ^ zxx16[x + 5]));
         zx12[y] = a; zx12[y + 1] = zS;
         y = (u8)(y + 2); x = (u8)(x + 6);
@@ -275,9 +327,9 @@ ll112:
 ll113:
     zT = x;
     if (zx12[2] >= zx12[4]) {                          /* CMP XX12+4: C si XX12+2 >= XX12+4 */
-        zQ = zx12[2]; em_ll28(zx12[4]);
+        zQ = zx12[2]; ll_div(zx12[4]);
     } else {
-        zQ = zx12[4]; em_ll28(zx12[2]);
+        zQ = zx12[4]; ll_div(zx12[2]);
         zT--;
     }
     /* LL116 */
@@ -382,11 +434,11 @@ ll92:
     if (em_carry) goto ovflw;
     zx15[2] = a; zx15[3] = zS;
 ll89:
-    zQ = zx12[0]; a = em_fmltu(zx15[0]); zT = a;
+    zQ = zx12[0]; a = ll_mul(zx15[0]); zT = a;
     zS = (u8)(zx12[1] ^ zx15[1]);
-    zQ = zx12[2]; a = em_fmltu(zx15[2]); zQ = a; zR = zT;
+    zQ = zx12[2]; a = ll_mul(zx15[2]); zQ = a; zR = zT;
     zT = em_ll38((u8)(zx12[3] ^ zx15[3]));
-    zQ = zx12[4]; a = em_fmltu(zx15[4]); zQ = a; zR = zT;
+    zQ = zx12[4]; a = ll_mul(zx15[4]); zQ = a; zR = zT;
     a = em_ll38((u8)(zx15[5] ^ zx12[5]));
     x = (u8)(y >> 2);
     if (!(zS & 0x80)) a = 0;
@@ -402,7 +454,7 @@ void ship_ll9_verts_c(void)
 {
     u8 a, c, x, y, t;
     int d, cc;
-    unsigned s;
+    unsigned s, ex_y = 0, ex_z = 0;
     const u8 *v;
     v = zxx0 + 20;
     y = 0; zcnt = 0;
@@ -464,6 +516,12 @@ ll56:
 ll140:
     zU = 0; zT = 4;
 ll57:
+    if (ship_exact) {                                      /* proyeccion exacta con los 16 bits */
+        ex_y = ((unsigned)zx15[4] << 8) | zx15[3];
+        ex_z = ((unsigned)zU << 8) | zT;
+        ll_divx(((unsigned)zx15[1] << 8) | zx15[0], ex_z);
+        goto ll69b;
+    }
     if ((zU | zx15[1] | zx15[4]) == 0) goto ll60;
     c = (u8)(zx15[1] & 1); zx15[1] >>= 1; zx15[0] = (u8)((zx15[0] >> 1) | (c << 7));
     c = (u8)(zx15[4] & 1); zx15[4] >>= 1; zx15[3] = (u8)((zx15[3] >> 1) | (c << 7));
@@ -487,6 +545,7 @@ ll62:
     xx3[x] = (u8)(0 - (int)zU - (1 - cc));
 ll66:
     y = x;                                                 /* TXA; PHA */
+    if (ship_exact) { ll_divx(ex_y, ex_z); goto ll68; }
     zU = 0; zQ = zT;
     if (zx15[3] < zQ) goto ll67;
     em_ll61(zx15[3]);
@@ -622,7 +681,7 @@ ll17:
     for (y = 16; y < 128; y = (u8)(y - 2)) {
         c = (u8)(zxx16[y] >> 7);
         a = (u8)((zxx16[y + 1] << 1) | c);
-        em_ll28(a);
+        ll_div197(a);
         zxx16[y] = zR;
     }
     for (x = 0; x < 9; x++) zxx18[x] = inwk[x];

@@ -29,7 +29,7 @@ DV41 em_dv41 verificada salidas: P y R; make test_arith (2.000 casos con A, X, Y
 DV42 em_dv42 verificada salidas: P y R; make test_arith (2.000 casos con A, X, Y, C y la pagina cero al azar y valores limite; divisor 0 no se prueba)
 DVIDT em_dvidt verificada a traves de TIS3 en make test_geom; el bit que sale de P+1 al principio se pierde (estaba mal hasta la 16.a ronda)
 DVID3B em_dvid3b verificada
-LL9 ship_ll9 verificada
+LL9 ship_ll9 verificada en el juego con ship_exact (LL9_EXACT: productos y cocientes exactos, mejora propia; make test_ll9prec); verificada sin el
 LL51 ship_ll51 verificada
 SHPPT ship_shppt verificada
 CLIP ship_clip verificada
