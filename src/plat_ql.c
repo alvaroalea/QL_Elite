@@ -210,8 +210,11 @@ void plat_present(void)
     }
 }
 
+void (*plat_exit_hook)(void) = 0;
+
 void plat_shutdown(void)
 {
+    if (plat_exit_hook) { void (*f)(void) = plat_exit_hook; plat_exit_hook = 0; f(); }
     if (tick_up) { ql_tick_off(); tick_up = 0; }      /* antes de terminar: la tarea del reloj esta en nuestro codigo */
     if (!con_up) return;                    /* idempotente: tambien lo llama atexit */
     con_up = 0;

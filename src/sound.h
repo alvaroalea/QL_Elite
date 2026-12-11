@@ -51,6 +51,21 @@ void snd_exno3(void);              /* colision, contenedor o misil explotando */
 void snd_exno2(void);              /* nave destruida */
 void snd_death(void);
 
+/* PSG (AY-3-8910 de la QSound y compatibles, libreria qlsound de QL_GamesAPI). snd_init busca la placa; si la hay, todos los efectos
+   van por ella (canal C) en vez de por el BEEP del IPC, y hay musica (canales A y B). Backend: sound_psg.c en el QL; sound_host.c en el
+   PC (sin PSG: snd_psg_init devuelve 0). */
+#define SND_FX_TONE  0     /* tono fijo (c0) */
+#define SND_FX_SWEEP 1     /* barrido de tono de c0 a c1 (ciclos del 6502 por clic) */
+#define SND_FX_EXPL  2     /* explosion: ruido que se apaga y baja de c0 a c1 */
+#define SND_FX_NOISE 3     /* siseo (c0 corto) o bomba (c0 largo): ruido */
+int  snd_psg(void);                /* 1 si el sonido va por el PSG */
+void snd_music(int on);            /* musica del ordenador de atraque (el Danubio azul): 1 = sonando (si hay PSG y el sonido esta activo) */
+long snd_fx_ticks(int kind, long cycles, long clicks);   /* duracion en el PSG (cuadros de 20 ms) de un efecto */
+int  snd_psg_init(void);           /* backend: 1 si hay PSG y queda listo (con el reloj de 50 Hz enganchado) */
+void snd_psg_fx(int kind, long c0, long c1, long ticks); /* backend: lanza un efecto de ticks cuadros */
+void snd_psg_off(void);            /* backend: calla el efecto */
+void snd_psg_music(int on);        /* backend: empieza (1) o para (0) el Danubio azul */
+
 /* Conversiones (expuestas para pruebas) */
 long snd_pitch_from_cycles(long cycles);          /* ciclos del 6502 entre clics -> pitch QL */
 long snd_units_from(long clicks, long cycles);    /* duracion en unidades QL */

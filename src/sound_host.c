@@ -13,3 +13,9 @@ int snd_ipc(const u8 *blk, int len)
     host_ipc_n++;
     return 0;
 }
+
+/* Sin PSG en el PC: los efectos siguen por el IPC simulado y no hay musica */
+int  snd_psg_init(void) { return 0; }
+void snd_psg_fx(int kind, long c0, long c1, long ticks) { (void)kind; (void)c0; (void)c1; (void)ticks; }
+void snd_psg_off(void) { }
+void snd_psg_music(int on) { (void)on; }

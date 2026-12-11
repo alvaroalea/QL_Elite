@@ -14,6 +14,7 @@ La LLM actúa como experta en Sinclair QL, Apple II, C y ensamblador de 6502 y 6
 ## 1. Resumen
 
 - **Objetivo:** port de **Elite, versión Apple II (Firebird, 1985)** al **Sinclair QL** (68008 a 7,5 MHz, bus de 8 bits, sin FPU, ≤ 640 KB; **modo 8: 256×256, 8 colores; opcionalmente (opciones de la pausa, tecla M) título y vuelo en modo 4: 512×256, negro/rojo/verde/blanco**), en **C89** con **qcc (XTC68/c68)** y ensamblador `as68`. Versión de disco.
+- **Submódulo `QL_GamesAPI`** (`git submodule update --init`): `qltext` (todo el texto, `src/text.c`) y `qlsound` (QSound/PSG: efectos y la música del ordenador de atraque, `src/sound_psg.c`). Ver `docs/HARDWARE_QL.md`.
 - **Referencias** (solo para verificar, no son parte del proyecto): `ref/moxon-appleII` (Mark Moxon; `1-source-files/main-sources/elite-source.asm`, rutinas con cabecera `;       Name: X`, y `elite-data.asm`; **sin licencia**: el código del port es propio y no copia sus comentarios), `ref/moxon-bbc-a`, `ref/TXTELITE.C` (Text Elite 1.5). Emuladores: QPC2, uQLx, sQLux. Juego original de Ian Bell y David Braben.
 - **Estrategia:** HAL para lo que depende del hardware (no se compara con el 6502); el resto se porta a C sin verificar cada rutina, anotándola en `tools/ported.txt` (de ahí sale `docs/INVENTARIO.md`); con el juego arrancando en el QL se verifica contra el emulador de 6502; después, profiling, paso a ensamblador y mejoras.
 

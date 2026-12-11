@@ -36,6 +36,7 @@ void plat_init(void);
 unsigned long plat_ticks(void);    /* cuadros de 50 Hz desde el arranque (QL: tarea de la interrupcion de cuadro; PC: clock) */
 void plat_present(void);          /* una vez por fotograma (en el QL espera al siguiente cuadro de 50 Hz si el fotograma fue mas corto) */
 void plat_shutdown(void);         /* idempotente; en el QL se registra con atexit */
+extern void (*plat_exit_hook)(void);   /* si no es 0, plat_shutdown lo llama una vez al principio (sound_psg.c: quita su reloj de 50 Hz) */
 void plat_flush_input(void);        /* QL: descarta las teclas acumuladas en la cola de la consola */
 int  plat_getc(void);              /* QL: siguiente byte de la cola de teclado de la consola (sin esperar) o -1; PC: siempre -1 */
 void plat_exit(void);             /* QL: termina el programa sin el mensaje "Press a key to exit" del runtime de c68 (MT.FRJOB); PC: no hace nada, main termina con return */

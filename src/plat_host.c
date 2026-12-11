@@ -5,6 +5,7 @@
 static u8 buf[SCR_BYTES];
 u8 *screen = buf;
 void plat_init(void) {}
+void (*plat_exit_hook)(void) = 0;
 void plat_shutdown(void) {}
 void plat_flush_input(void) {}
 int plat_getc(void) { return -1; }

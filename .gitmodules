@@ -1,0 +1,3 @@
+[submodule "QL_GamesAPI"]
+	path = QL_GamesAPI
+	url = https://github.com/alvaroalea/QL_GamesAPI

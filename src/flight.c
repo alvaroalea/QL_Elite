@@ -722,6 +722,7 @@ static int flight_loop(void)
         space_view = (u8)view;
         ctl_read(&c);
         dokey_auto(&c);                                     /* DOKEY: el ordenador de atraque pulsa por nosotros */
+        snd_music(dock_auto != 0);                          /* con PSG: el Danubio azul mientras atraca el ordenador */
         space_controls(&c);                                 /* ALPHA, BETA y velocidad */
         laser_fire((u8)view, c.fire);                       /* parte 3: disparo (LASLI) */
         ev = space_step();                                  /* naves (HITCH, danos, choques), radar, energia, parte 15 */
@@ -811,6 +812,7 @@ int flight_run(void)
     view_set_native(1);
     ships_spblb_hook = dash_spblb;                          /* NWSPS y KS4 encienden y apagan la S */
     r = flight_loop();
+    snd_music(0);
     if (r == FL_DOCK) dock_tunnel();                       /* entrada en la estacion */
     ships_spblb_hook = 0;
     view_set_native(0);
