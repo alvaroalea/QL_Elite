@@ -2,7 +2,7 @@
 # Orden: 1) compilacion para el QL  2) generacion de assets  3) compilacion en el PC  4) pruebas
 .DEFAULT_GOAL := disk
 # Version que sale en la pantalla de titulo ("R <VERSION>"): make VERSION=0.3
-VERSION ?= pre0.3
+VERSION ?= 0.3
 # Fuente de referencia (Mark Moxon): carpeta ref/moxon-appleII/ del proyecto (y ref/moxon-bbc-a/ con la version A de BBC) (ignorada por git); ELITE_SRC del entorno tiene prioridad
 export ELITE_SRC ?= $(CURDIR)/ref/moxon-appleII/1-source-files/main-sources
 # Ejecutables, imagen de disco y capturas generadas van a build/
