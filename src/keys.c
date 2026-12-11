@@ -46,20 +46,26 @@ void key_set_rows(u8 mask) { rowmask = mask; slowmask = 0; }
    en una, rotando, de modo que una tecla de una fila lenta se detecta en a lo sumo (numero de filas lentas) scans. */
 void key_set_scan(u8 fast, u8 slow) { rowmask = fast; slowmask = (u8)(slow & ~fast); slowpos = 0; }
 
-/* Menus: fila 1 (cursores, ENTER, ESC, espacio) y fila 7 (SHIFT, CTRL) siempre; el resto (letras y cifras) rotando: 3 lecturas por scan */
-void key_ctx_menu(void) { key_set_scan(0x82, 0x7D); }
+/* Con key_os_queue (el QL) las pulsaciones salen de la cola de la consola de QDOS y solo se leen con KEYROW las filas de las teclas
+   que se mantienen: las filas lentas no se leen. Sin ella (PC, pruebas) las pulsaciones salen de los flancos de la matriz y las
+   filas lentas se leen rotando, como antes.
+   Menus: fila 1 (cursores mantenidos en las cartas): 1 lectura por scan. Sin cola: tambien la 7 (SHIFT, CTRL) y el resto rotando. */
+void key_ctx_menu(void) { key_set_scan(key_os_queue ? 0x02 : 0x82, 0x7D); }
 
-/* Vuelo: fila 1 (cursores, espacio, ENTER, ESC), fila 3 (F acelerar, G) y fila 4 (A, D frenar, H, J, P, 1, 3) siempre; filas 0, 2, 5, 6 y 7
-   rotando (4, 5, 7, C, B, M, 9, E, T, U, 2, 6, 8, SHIFT...): 4 lecturas por scan. Con el joystick 2 la fila 0 (F1..F5) es rapida (5). */
+/* Vuelo: fila 1 (cursores y espacio = laser) y fila 3 (G acelerar, F frenar): 2 lecturas por scan. Sin cola, el resto rotando
+   (4 a 0, letras...). Con el joystick 2 la fila 0 (F1..F5) tambien es rapida (no se usa: config_apply fija el 1). */
 void key_ctx_flight(void)
 {
-    u8 fast = 0x1A, slow = 0xE5;
+    u8 fast = 0x0A, slow = 0xF5;
     if (ctl_joystick == 2) { fast |= 1; slow &= (u8)~1; }
 #ifdef DEBUG
-    fast |= 0x80; slow &= (u8)~0x80;                         /* SHIFT (fila 7) sin retraso para SHIFT-C/P/H/1/2/3 */
+    if (!key_os_queue) { fast |= 0x80; slow &= (u8)~0x80; }  /* SHIFT (fila 7) sin retraso para SHIFT-C/P/H/1/2/3 (con la cola de QDOS llegan en mayusculas) */
 #endif
     key_set_scan(fast, slow);
 }
+
+/* Lee ahora una tecla con KEYROW, aunque su fila no este en el contexto (no cambia cur ni los flancos) */
+int key_now(u8 k) { return (ql_read_row(KEY_ROW(k)) >> KEY_BIT(k)) & 1; }
 
 static void enqueue(int ch) { if (qn < 8) queue[qn++] = ch; }
 
@@ -71,6 +77,10 @@ void key_scan(void)
         prev[r] = cur[r];
         if (rowmask & (1 << r)) cur[r] = (u8)ql_read_row(r);
         /* filas no leidas conservan el ultimo valor */
+    }
+    if (key_os_queue) {                                       /* pulsaciones: de la cola de QDOS (la vacia: las que no quepan se pierden) */
+        while ((b = ql_read_char()) >= 0) enqueue(b);
+        return;
     }
     if (slowmask) {                                           /* una fila lenta por scan, en rotacion */
         for (b = 1; b <= 8; b++) {
@@ -142,15 +152,15 @@ int joy_read(int port)
 void ctl_read(struct controls *c)
 {
     int j = 0;
-    c->slow_down  = (u8)key_down(K_D);           /* F acelera y D frena (antes espacio y /) */
-    c->speed_up   = (u8)key_down(K_F);
+    c->slow_down  = (u8)key_down(K_F);           /* G acelera y F frena (antes espacio y /): los dos en la fila 3 */
+    c->speed_up   = (u8)key_down(K_G);
     /* Los cursores giran la nave (y son el joystick del puerto 1): izquierda/derecha = alabeo; arriba = picar (palanca hacia
        delante), abajo = cabecear hacia arriba. Sustituyen a , . S X del original para leer menos filas del teclado. */
     c->roll_left  = (u8)key_down(K_LEFT);
     c->roll_right = (u8)key_down(K_RIGHT);
     c->pitch_down = (u8)key_down(K_UP);
     c->pitch_up   = (u8)key_down(K_DOWN);
-    c->fire       = (u8)(key_down(K_A) | key_down(K_SPACE));   /* A o espacio (el boton del joystick CTL1) */
+    c->fire       = (u8)key_down(K_SPACE);       /* espacio (el boton del joystick CTL1; A ya no: su fila no se lee) */
     c->bomb       = (u8)key_down(K_B);
     c->escape_pod = (u8)key_down(K_ESC);
     c->target     = (u8)key_down(K_T);

@@ -61,6 +61,7 @@ static void xor1(int x, int y, u8 c)
    lineas baja a 160..215 y sus rutinas (DIALS, radar, bombillas...) siguen trabajando en las coordenadas del original. */
 static int yoff = 0;
 void gfx_yoff_set(int off) { yoff = off; }
+int gfx_yoff_get(void) { return yoff; }
 
 void gfx_xor_pixel(int x, int y, u8 c)
 {
@@ -416,7 +417,7 @@ static void ell_rows_hr(int rx, int ry, unsigned short *half)
    bytes) y en puntos fisicos: rx es el semieje del juego y el contorno sale con 2 rx. */
 void gfx_ell_spans(int rx, int ry, u8 *tab)
 {
-    static u8 half[304];
+    static u8 half[310];                         /* ry llega a (6 * 255 + 2) / 5 = 306 */
     int dy;
     if (gfx_m4) {
         static unsigned short half16[304];

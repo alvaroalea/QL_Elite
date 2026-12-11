@@ -142,7 +142,7 @@ int ui_nav(int ch)
         case '9': return SC_STATUS;
         case '0': return SC_INVENTORY;
         case 'h': return SC_HYPER;
-        case 'g': return SC_GHYPER;
+        case 's': return SC_GHYPER;                    /* S: salto galactico (el original usa G; G acelera en vuelo) */
 #ifdef DEBUG
         case '!': return SC_DBG_BUY;                   /* SHIFT-1/2/3 (el UK de los menus) */
         case '@': return SC_DBG_SELL;
@@ -168,7 +168,7 @@ int ui_nav(int ch)
     case '9': return SC_STATUS;
     case '0': return SC_INVENTORY;
     case 'i': return SC_DISK;
-    case 'h': case 'g': ui_msg("DOCKED", 1); return -1;    /* dockEd: no se puede saltar atracado */
+    case 'h': case 's': ui_msg("DOCKED", 1); return -1;    /* dockEd: no se puede saltar atracado */
     }
     return -1;
 }

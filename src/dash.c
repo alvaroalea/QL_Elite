@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include "dash.h"
+#include "sim.h"
 #include "space.h"
 #include "state.h"
 #include "emath.h"
@@ -244,8 +245,12 @@ static void compas(void)
     u8 x, t, ox = dash_comx, oy = dash_comy, oc = dash_comc, col;
     unsigned s;
     int d;
+#ifdef SIM_NATIVE
+    sim_sps(sspr);                             /* XX15 = vector unitario hacia la estacion o el planeta (TAS2 propio, sim.c) */
+#else
     if (sspr) sm_sps4(); else sm_sps1();       /* XX15 = vector unitario hacia la estacion o el planeta */
-    dash_comz = zx15[2];
+#endif
+    dash_comz = zx15[2]; dash_comvx = zx15[0]; dash_comvy = zx15[1];
     sm_sps2(zx15[0]);                          /* SP2 */
     x = sm_x;
     s = (unsigned)x + 195 + em_carry;          /* TXA; ADC #195 con el acarreo con que vuelve SPS2 */

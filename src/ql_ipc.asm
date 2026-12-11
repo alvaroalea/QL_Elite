@@ -33,6 +33,23 @@ _ql_trap3:
 	movem.l	(sp)+,d2-d7/a2-a6
 	rts
 
+; ql_fbyte (misma unidad) - IO.FBYTE (trap #3, D0=1) sin espera sobre un canal. long ql_fbyte(long chan)
+; Devuelve el byte leido (0..255) o el error QDOS (negativo; -1 = ERR.NC, no hay nada en la cola).
+	.globl	_ql_fbyte
+_ql_fbyte:
+	movem.l	d2-d7/a2-a6,-(sp)
+	move.l	48(sp),a0
+	moveq	#1,d0
+	moveq	#0,d3
+	trap	#3
+	tst.l	d0
+	bne	fbfin
+	moveq	#0,d0
+	move.b	d1,d0
+fbfin:
+	movem.l	(sp)+,d2-d7/a2-a6
+	rts
+
 ; ql_trap1 (misma unidad) - llamada generica a un trap #1 de QDOS (gestor de trabajos), sintaxis as68.
 ; long ql_trap1(long d0, long d1, long d2, long d3)
 ; Carga D0..D3, ejecuta trap #1 y devuelve D0. Se usa con D0=5 (MT.FRJOB), D1=-1 (este trabajo), D3=0 para

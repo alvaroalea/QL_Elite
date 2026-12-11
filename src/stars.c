@@ -1,342 +1,198 @@
+/* Polvo estelar propio (solo estetico; algoritmo en docs/ESTRELLAS.md). Con ASM_DUST el paso de cada fotograma va en ensamblador
+   (ql_dust.asm), que hace exactamente lo mismo que dust_step_c (tools/test_dustasm.py lo comprueba byte a byte).
+   Unidades: x, y, z en 1/128 de punto (FX = 7). Desplazamientos a la derecha de valores con signo: aritmeticos (gcc y c68). */
 #include "stars.h"
-#include "emath.h"
-#include "state.h"
 #include "space.h"
+#include "state.h"
+
+#define FX 7
+#define PX(v) ((long)(v) << FX)
+#define ABSL(v) ((v) < 0 ? -(v) : (v))
 
 u8 stars_nostm = NOST;
-u8 sx[NOST + 1], sy[NOST + 1], sz[NOST + 1];
-u8 sxl[NOST + 1], syl[NOST + 1], szl[NOST + 1];
-u8 delt4[2];
-
-#define X1 zx15[0]
-#define Y1 zx15[1]
-#define YHALF 68                          /* Y: mitad de la altura de la vista (136 / 2) */
-
-static u8 c;                              /* acarreo del 6502 */
+struct dust_p dust_p[NOST];
+unsigned short dust_seed = 0xACE1;
 #ifdef DEBUG
-u8 stars_dbg_nodraw = 0;                        /* DEBUG (SHIFT-F): 1 = las estrellas se calculan pero no se pintan */
+u8 stars_dbg_nodraw = 0;                 /* DEBUG (SHIFT-D): 1 = las estrellas se mueven pero no se pintan */
 #endif
-void (*stars_pixel_hook)(u8 x, u8 y, u8 zz) = 0;   /* pruebas: cada PIXEL de PIXEL2 (X, A, ZZ) */
-static u8 xx[2], yy[2];                   /* XX, YY (16 bits, byte bajo primero) */
-static u8 zz;                             /* ZZ */
-static u8 rat, rat2, newzp;               /* RAT, RAT2 y newzp de STARS2 */
+static u8 speed;                         /* DELTA */
 
-static u8 adcc(u8 a, u8 m) { unsigned s = (unsigned)a + m + c; c = (u8)(s >> 8); return (u8)s; }
-static u8 sbcc(u8 a, u8 m) { int d = (int)a - m - (1 - c); c = (u8)(d >= 0); return (u8)d; }
-static u8 lsrc(u8 v) { c = (u8)(v & 1); return (u8)(v >> 1); }
-static u8 rorc(u8 v) { u8 n = (u8)((v >> 1) | (c << 7)); c = (u8)(v & 1); return n; }
-static u8 rolc(u8 v) { u8 n = (u8)((v << 1) | c); c = (u8)(v >> 7); return n; }
-
-/* DORND con el acarreo del 6502 como entrada y salida (la semilla usa el acarreo) */
-static u8 dornd(void)
+/* xorshift de 16 bits (7, 9, 8): periodo 65535; devuelve el byte bajo */
+static long rnd(void)
 {
-    u8 a;
-    em_rand_c = c;
-    a = em_dornd();
-    c = em_rand_c;
-    return a;
+    unsigned s = dust_seed;
+    s ^= (s << 7) & 0xFFFFU;
+    s ^= s >> 9;
+    s ^= (s << 8) & 0xFFFFU;
+    dust_seed = (unsigned short)s;
+    return (long)(s & 255U);
 }
 
-void stars_set_speed(u8 delta)
+/* byte signo-magnitud (bit 7 = signo) -> valor con signo */
+static long sm(long r) { long m = r & 127; return (r & 128) ? -m : m; }
+
+/* XOR de una particula: columna sx, fila row de la vista (+ yoff), tamano segun la distancia zz como gfx_dust: zz < 80 2 x 3,
+   zz < 128 1 x 2, si no 1 punto; esquina inferior izquierda en (sx, row); se recorta cada punto a la pantalla (0..255) */
+static void plot(const long *blk, long sx, long row, long zz)
 {
-    u8 a = delta;
-    delt4[0] = 0;
-    a = lsrc(a); delt4[0] = rorc(delt4[0]);
-    a = lsrc(a); delt4[0] = rorc(delt4[0]);
-    delt4[1] = a;
+    long w = 1, h = 1, i, j, py;
+    unsigned m;
+    u8 *p;
+    if (zz < 80) { w = 2; h = 3; }
+    else if (zz < 128) h = 2;
+    row += blk[DB_YOFF];
+    for (i = 0; i < w; i++, sx++) {
+        if (sx < 0 || sx > 255) continue;
+        m = (unsigned)blk[DB_MASK] >> (2 * (sx & 3));
+        for (j = 0, py = row; j < h; j++, py--) {
+            if (py < 0 || py > 255) continue;
+            p = screen + py * 128L + (sx >> 2) * 2;
+            p[0] ^= (u8)(m >> 8);
+            p[1] ^= (u8)m;
+        }
+    }
 }
 
-/* PIXEL2: dibuja (XOR) la particula de X1, Y1 (signo-magnitud respecto al centro) con distancia ZZ */
-static void pixel2(void)
+/* Dibuja la particula en su posicion si cae en la vista y apunta donde (zz = 0 si no se dibuja) */
+static void place(const long *blk, struct dust_p *p)
 {
-    u8 a, x, t;
-    a = X1;
-    if (a & 0x80) { a = (u8)(a ^ 0x7F); a = (u8)(a + 1); }
-    x = (u8)(a ^ 0x80);
-    a = (u8)(Y1 & 0x7F);
-    if (a >= YHALF) { c = 1; return; }     /* CMP #Y; BCS PXR1 (C = 1) */
-    a = Y1;
-    c = 0;                                 /* el CMP deja el acarreo limpio */
-    if (a & 0x80) { a = (u8)(a ^ 0x7F); a = adcc(a, 1); }
-    t = a;
-    a = sbcc(YHALF + 1, t);
-    if (stars_pixel_hook) stars_pixel_hook(x, a, zz);
+    long sx = 128 + ((long)p->x >> FX), row = blk[DB_CY] - ((long)p->y >> FX), zz = (long)p->z >> FX;
+    p->zz = 0;
+    if (blk[DB_NODRAW] || row < 1 || row >= blk[DB_CH]) return;
+    p->sx = (short)sx; p->sy = (short)row; p->zz = (short)(zz + 1);
+    plot(blk, sx, row, zz);
+}
+
+void dust_step_c(const long *blk)
+{
+    long view = blk[DB_VIEW], n = blk[DB_N], dz = blk[DB_DZ], sa = blk[DB_SA], sb = blk[DB_SB], i;
+    for (i = 0; i < n; i++) {
+        struct dust_p *p = &dust_p[i];
+        long x = p->x, y = p->y, z = p->z, zd, f, r;
+        if (p->zz) { plot(blk, p->sx, p->sy, p->zz - 1); p->zz = 0; }       /* borra la vieja */
+        zd = z < 1024 ? 1024 : z;
+        if (view == 0) {                                       /* delante: se alejan del centro y se acercan */
+            f = (dz << 8) / zd;
+            z -= dz;
+            x += (x * f) >> 8;
+            y += (y * f) >> 8;
+            if (ABSL(x) >= PX(120) || ABSL(y) >= PX(120)) goto kill_front;
+            y -= (sa * x) >> 8;                                /* alabeo: giro alrededor del centro */
+            x += (sa * y) >> 8;
+            y -= sb << FX;                                     /* cabeceo: desplazamiento vertical */
+            if (ABSL(x) >= PX(120) || ABSL(y) >= PX(120) || z < PX(16)) goto kill_front;
+        } else if (view == 1) {                                /* detras: hacia el centro y se alejan */
+            f = (dz << 8) / zd;
+            x -= (x * f) >> 8;
+            y -= (y * f) >> 8;
+            z += dz;
+            y += (sa * x) >> 8;
+            x -= (sa * y) >> 8;
+            y += sb << FX;
+            if (ABSL(y) >= PX(110) || ABSL(x) >= PX(127) || z >= PX(160)) {
+                z = PX((rnd() & 127) + 10);                    /* renace cerca, en un borde */
+                r = rnd();
+                if (r & 1) { x = PX(sm(rnd())); y = PX((r & 128) ? -115 : 115); }
+                else { x = PX((r & 128) ? -126 : 126); y = PX(sm(rnd())); }
+            }
+        } else {                                               /* lados: de lado a lado, sin cambiar z */
+            long m = (dz << 12) / zd, sa2 = (view == 3) ? -sa : sa;
+            if (view == 3) x += m; else x -= m;
+            x += (sb * y) >> 8;                                /* cabeceo: giro */
+            y -= (sb * x) >> 8;
+            y += sa2 << FX;                                    /* alabeo: desplazamiento vertical */
+            if (ABSL(x) + m >= PX(127)) {                      /* sale por un lado: entra por el otro */
+                y = PX(sm(rnd()));
+                x = PX((view == 3) ? -115 : 115);
+                z = PX(rnd() | 8);
+            } else if (ABSL(y) >= PX(116)) {                   /* sale por arriba o abajo: entra por el otro */
+                x = PX(sm(rnd()));
+                y = PX((sa2 < 0) ? 110 : -110);
+                z = PX(rnd() | 8);
+            }
+        }
+        goto store;
+kill_front:                                                    /* renace lejos, en cualquier sitio */
+        x = PX(sm(rnd() | 8));
+        y = PX(sm(rnd() | 4));
+        z = PX(rnd() | 144);
+store:
+        p->x = (short)x; p->y = (short)y; p->z = (short)z;
+        place(blk, p);
+    }
+}
+
+static long sgn7(u8 v) { long m = v & 0x7F; return (v & 0x80) ? -m : m; }
+
+void dust_params(long *blk, u8 view)
+{
+    long d = speed > 63 ? 63 : speed;
+    u8 cc = gfx_ccode(C_WHITE);
+    blk[DB_VIEW] = view;
+    blk[DB_N] = stars_nostm > NOST ? NOST : stars_nostm;
+    blk[DB_DZ] = d * 32;
+    blk[DB_SA] = sgn7(alpha);
+    blk[DB_SB] = sgn7(beta);
+    blk[DB_CY] = view_native ? 80 : 68;
+    blk[DB_CH] = clip_h;
+    blk[DB_SCR] = (long)screen;
+    blk[DB_MASK] = ((long)(GFX_GM(cc) & 0xC0) << 8) | (GFX_RM(cc) & 0xC0);
 #ifdef DEBUG
-    if (stars_dbg_nodraw) { c = 1; return; }
+    blk[DB_NODRAW] = stars_dbg_nodraw;
+#else
+    blk[DB_NODRAW] = 0;
 #endif
-    if (view_native) {                     /* vista nativa: la fila del original se lleva a la de pantalla (centro 80, x 6/5) */
-        int ny = view_ty(a);
-        if (ny >= 1 && ny < clip_h) gfx_dust(x, ny, zz);
-    } else gfx_dust(x, a, zz);
-    /* acarreo con que vuelve PIXEL: ZZ >= 80 -> CPY #80 deja C = 1 (PX4 no lo toca); si no, dos filas: con y mod 8 != 0 el
-       SBC #3 del byte alto de la direccion no pide prestado (C = 1); con y mod 8 = 0 va por PX6 y queda el C = 0 del CPY */
-    c = (u8)(zz >= 80 || (a & 7) != 0);
+    blk[DB_PART] = (long)dust_p;
+    blk[DB_SEED] = (long)&dust_seed;
+    blk[DB_YOFF] = gfx_yoff_get();
 }
 
-/* MLS1 / MLS2 / MUT1 / MUT2 / MULTS-2: envoltorios de la multiplicacion con signo */
-static u8 mls1(u8 a) { zP = alp1; return em_mults(a); }
-static u8 mls2(u8 a) { zR = xx[0]; zS = xx[1]; zP = alp1; return em_mults(a); }
+void stars_set_speed(u8 delta) { speed = delta; }
 
-/* ---------------------------------------------------------------- vista frontal */
-static void stars1(void)
-{
-    u8 y = stars_nostm, a, x;
-    for (;;) {                                         /* STL1 */
-        em_dv42(sz[y]);                                /* (P R) = DELTA / z */
-        a = zR;
-        zP = lsrc(zP); a = rorc(a);
-        zP = lsrc(zP); a = rorc(a);
-        a |= 1; zQ = a;
-        a = sbcc(szl[y], delt4[0]); szl[y] = a;
-        a = sz[y]; zz = a;
-        a = sbcc(a, delt4[1]); sz[y] = a;
-        a = em_mlu1(sy[y], &Y1);                       /* (A P) = |y| * Q; Y1 = y */
-        c = 0;                                         /* MLU1 sale con C = 0 */
-        yy[1] = a;
-        a = zP; a = adcc(a, syl[y]); yy[0] = a; zR = a;
-        a = Y1; a = adcc(a, yy[1]); yy[1] = a; zS = a;
-        a = sx[y]; X1 = a;
-        a = em_mlu2(a);                                /* (A P) = |x| * Q */
-        c = 0;
-        xx[1] = a;
-        a = zP; a = adcc(a, sxl[y]); xx[0] = a;
-        a = X1; a = adcc(a, xx[1]); xx[1] = a;
-        a = (u8)(a ^ alp2[1]);
-        a = mls1(a);
-        a = em_add(a); x = em_x; yy[1] = a; yy[0] = x;
-        a = (u8)(a ^ alp2[0]);
-        a = mls2(a);
-        a = em_add(a); x = em_x; xx[1] = a; xx[0] = x;
-        zP = bet1;                                     /* LDX BET1; LDA YY+1; EOR BET2+1; JSR MULTS-2 */
-        a = (u8)(yy[1] ^ bet2[1]);
-        a = em_mults(a);
-        zQ = a;
-        zS = xx[1]; zR = xx[0];                        /* MUT2: S = XX+1, R = XX */
-        a = em_mult1(a);                               /* (A P) = Q * A */
-        c = (u8)(zP >> 7); zP = (u8)(zP << 1);         /* ASL P */
-        a = rolc(a);                                   /* ROL A */
-        zT = a;
-        a = rorc(0);                                   /* LDA #0; ROR A */
-        a = (u8)(a | zT);
-        a = em_add(a); x = em_x; xx[1] = a; sxl[y] = x;
-        zR = yy[0]; zS = yy[1]; zP = 0;
-        a = (u8)(beta ^ 0x80);
-        a = em_add(a); x = em_x; yy[1] = a; syl[y] = x;                    /* PIX1 */
-        pixel2();                                      /* borra la particula vieja (X1, Y1, ZZ siguen siendo los viejos) */
-        a = xx[1]; X1 = a; sx[y] = a;
-        if ((u8)(a & 0x7F) >= 120) { c = 1; goto kill1; }     /* CMP #120; BCS: C = 1 para el DORND */
-        a = yy[1]; sy[y] = a; Y1 = a;
-        if ((u8)(a & 0x7F) >= 120) { c = 1; goto kill1; }     /* CMP #120; BCS: C = 1 para el DORND */
-        a = sz[y];
-        if (a < 16) { c = 0; goto kill1; }                /* CMP #16; BCC: C = 0 */
-        zz = a;
-stc1:
-        pixel2();
-        y--;
-        if (y == 0) return;
-        continue;
-kill1:
-        a = dornd(); a |= 4; Y1 = a; sy[y] = a;
-        a = dornd(); a |= 8; X1 = a; sx[y] = a;
-        a = dornd(); a |= 144; sz[y] = a; zz = a;
-        goto stc1;
-    }
-}
-
-/* ---------------------------------------------------------------- vista trasera */
-static void stars6(void)
-{
-    u8 y = stars_nostm, a, x;
-    for (;;) {                                         /* STL6 */
-        em_dv42(sz[y]);
-        a = zR;
-        zP = lsrc(zP); a = rorc(a);
-        zP = lsrc(zP); a = rorc(a);
-        a |= 1; zQ = a;
-        a = sx[y]; X1 = a;
-        a = em_mlu2(a); c = 0;
-        xx[1] = a;
-        a = sbcc(sxl[y], zP); xx[0] = a;
-        a = sbcc(X1, xx[1]); xx[1] = a;
-        a = em_mlu1(sy[y], &Y1); c = 0;
-        yy[1] = a;
-        a = sbcc(syl[y], zP); yy[0] = a; zR = a;
-        a = sbcc(Y1, yy[1]); yy[1] = a; zS = a;
-        a = adcc(szl[y], delt4[0]); szl[y] = a;
-        a = sz[y]; zz = a;
-        a = adcc(a, delt4[1]); sz[y] = a;
-        a = (u8)(xx[1] ^ alp2[0]);
-        a = mls1(a);
-        a = em_add(a); x = em_x; yy[1] = a; yy[0] = x;
-        a = (u8)(a ^ alp2[1]);
-        a = mls2(a);
-        a = em_add(a); x = em_x; xx[1] = a; xx[0] = x;
-        a = (u8)(yy[1] ^ bet2[1]);
-        zP = bet1;
-        a = em_mults(a);
-        zQ = a;
-        zS = xx[1]; zR = xx[0];                        /* MUT1: R = XX; S = XX+1 */
-        a = (u8)(xx[1] ^ 0x80);
-        a = em_mult1(a);
-        c = (u8)(zP >> 7); zP = (u8)(zP << 1);
-        a = rolc(a);
-        zT = a;
-        a = rorc(0);
-        a = (u8)(a | zT);
-        a = em_add(a); x = em_x; xx[1] = a; sxl[y] = x;
-        zR = yy[0]; zS = yy[1]; zP = 0;
-        a = em_add(beta); x = em_x; yy[1] = a; syl[y] = x;                 /* PIX1 con BETA sin invertir */
-        pixel2();
-        a = xx[1]; X1 = a; sx[y] = a;
-        a = yy[1]; sy[y] = a; Y1 = a;
-        if ((u8)(a & 0x7F) >= 110) { c = 1; goto kill6; }
-        a = sz[y];
-        if (a >= 160) { c = 1; goto kill6; }
-        zz = a;
-stc6:
-        pixel2();
-        y--;
-        if (y == 0) return;
-        continue;
-kill6:
-        a = dornd(); a &= 0x7F; a = adcc(a, 10); sz[y] = a; zz = a;
-        a = lsrc(a);
-        if (c) goto st4;
-        a = lsrc(a);
-        a = 252; a = rorc(a);
-        X1 = a; sx[y] = a;
-        a = dornd(); Y1 = a; sy[y] = a;
-        goto stc6;
-st4:
-        a = dornd(); X1 = a; sx[y] = a;
-        a = lsrc(a);
-        a = 230; a = rorc(a);
-        Y1 = a; sy[y] = a;
-        goto stc6;
-    }
-}
-
-/* ST2: invierte los signos de ALPHA, ALP2 y BET2 segun RAT (se llama al entrar y al salir de STARS2) */
-static void st2(void)
-{
-    alpha = (u8)(alpha ^ rat);
-    alp2[0] = (u8)(alp2[0] ^ rat);
-    alp2[1] = (u8)(alp2[0] ^ 0x80);
-    bet2[0] = (u8)(bet2[0] ^ rat);
-    bet2[1] = (u8)(bet2[0] ^ 0x80);
-}
-
-/* ---------------------------------------------------------------- vistas izquierda y derecha */
-static void stars2(u8 xreg)
-{
-    u8 y, a, x;
-    a = 0; c = (u8)(xreg >= 2);                        /* LDA #0; CPX #2; ROR A */
-    a = rorc(a);
-    rat = a; rat2 = (u8)(a ^ 0x80);
-    st2();
-    y = stars_nostm;
-    for (;;) {                                         /* STL2 */
-        a = sz[y]; zz = a;
-        a = lsrc(a); a = lsrc(a); a = lsrc(a);
-        em_dv41(a);                                    /* (P R) = DELTA / (z / 8) */
-        a = zP; newzp = a;
-        zS = (u8)(a ^ rat2);
-        zP = sxl[y];
-        a = sx[y]; X1 = a;
-        a = em_add(a); x = em_x;
-        zS = a; zR = x;
-        a = sy[y]; Y1 = a;
-        a = (u8)(a ^ bet2[0]);
-        zP = bet1;
-        a = em_mults(a);
-        a = em_add(a); x = em_x;
-        xx[0] = x; xx[1] = a;
-        zR = syl[y]; zS = Y1;
-        zP = bet1;
-        a = (u8)(a ^ bet2[1]);
-        a = em_mults(a);
-        a = em_add(a); x = em_x;
-        yy[0] = x; yy[1] = a;
-        zP = alp1;
-        a = (u8)(a ^ alp2[0]);
-        a = em_mults(a);
-        zQ = a;
-        zR = xx[0]; zS = xx[1];
-        a = (u8)(xx[1] ^ 0x80);
-        a = em_mad(a); x = em_x;
-        xx[1] = a; sxl[y] = x;
-        zR = yy[0]; zS = yy[1];
-        a = em_mad(yy[1]); x = em_x;
-        zS = a; zR = x;
-        zP = 0;
-        a = em_add(alpha); x = em_x;                   /* PIX1 */
-        yy[1] = a; syl[y] = x;
-        pixel2();
-        a = xx[1]; X1 = a; sx[y] = a;
-        a = (u8)((a & 0x7F) ^ 0x7F);
-        if (a <= newzp) { c = (u8)(a == newzp); goto kill2; }   /* BCC (C = 0) o BEQ (C = 1) */
-        a = yy[1]; sy[y] = a; Y1 = a;
-        a = (u8)(a & 0x7F);
-        if (a >= 116) { c = 1; goto st5; }
-stc2:
-        pixel2();
-        y--;
-        if (y == 0) { st2(); return; }
-        continue;
-kill2:
-        a = dornd(); Y1 = a; sy[y] = a;
-        a = (u8)(115 | rat); X1 = a; sx[y] = a;
-        goto stf1;
-st5:
-        a = dornd(); X1 = a; sx[y] = a;
-        a = (u8)(110 | alp2[1]); Y1 = a; sy[y] = a;
-stf1:
-        a = dornd(); a |= 8; zz = a; sz[y] = a;
-        goto stc2;
-    }
-}
+#ifdef ASM_DUST
+extern void ql_dust(long *blk);          /* ql_dust.asm */
+#endif
 
 void stars_update(u8 view)
 {
-    if (view == 0) stars1();
-    else if (view == 1) stars6();
-    else stars2((u8)(view - 1));                       /* DEX; BNE ST11 -> STARS2 con X = VIEW - 1 */
+    long blk[DB_SIZE];
+    dust_params(blk, view);
+#ifdef ASM_DUST
+    ql_dust(blk);
+#else
+    dust_step_c(blk);
+#endif
 }
 
 void stars_new(void)
 {
-    u8 y = stars_nostm, a;
-    c = em_rand_c;                                     /* el primer DORND usa el acarreo de entrada */
-    do {                                               /* SAL4 */
-        a = dornd(); a |= 8; sz[y] = a; zz = a;
-        a = dornd(); sx[y] = a; X1 = a;
-        a = dornd(); sy[y] = a; Y1 = a;
-        pixel2();
-        y--;
-    } while (y != 0);
-    em_rand_c = c;
+    long blk[DB_SIZE], i;
+    dust_params(blk, 0);
+    for (i = 0; i < blk[DB_N]; i++) {
+        struct dust_p *p = &dust_p[i];
+        p->z = (short)PX(rnd() | 8);
+        p->x = (short)PX(sm(rnd()));
+        p->y = (short)PX(sm(rnd()));
+        place(blk, p);
+    }
 }
 
 void stars_flip(void)
 {
-    u8 y = stars_nostm, a, x;
-    do {                                               /* FLL1 */
-        x = sy[y]; a = sx[y];
-        Y1 = a; sy[y] = a;
-        X1 = x; sx[y] = x;
-        zz = sz[y];
-        pixel2();
-        y--;
-    } while (y != 0);
+    long blk[DB_SIZE], i;
+    short t;
+    dust_params(blk, 0);
+    for (i = 0; i < blk[DB_N]; i++) {
+        struct dust_p *p = &dust_p[i];
+        t = p->x; p->x = p->y; p->y = t;
+        place(blk, p);
+    }
 }
 
-/* Ayuda de pruebas: dibuja (XOR) todas las particulas en sus posiciones actuales, sin moverlas */
 void stars_draw_all(void)
 {
-    u8 y = stars_nostm;
-    do {
-        X1 = sx[y]; Y1 = sy[y]; zz = sz[y];
-        pixel2();
-        y--;
-    } while (y != 0);
+    long blk[DB_SIZE], i;
+    dust_params(blk, 0);
+    for (i = 0; i < blk[DB_N]; i++)
+        if (dust_p[i].zz) plot(blk, dust_p[i].sx, dust_p[i].sy, dust_p[i].zz - 1);
 }

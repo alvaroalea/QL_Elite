@@ -5,7 +5,7 @@ Generado por `tools/inventory.py` a partir de la fuente de referencia (Mark Moxo
 ## Resumen
 
 - Rutinas de la fuente: **528**
-- **Portadas** (con la funcion C que las cubre): **426**, de ellas verificadas contra el 6502: 354, **no verificables** (dependen del hardware del Apple II o de pantallas propias; no se vuelven a pedir): 72 y pendientes de verificar: 0
+- **Portadas** (con la funcion C que las cubre): **426**, de ellas verificadas contra el 6502: 350, **no verificables** (dependen del hardware del Apple II o de pantallas propias; no se vuelven a pedir): 72 y pendientes de verificar: 4
 - **No necesarias** en la version QL (cargador, proteccion anticopia, RWTS del DOS, tablas de HGR, utilidades que da el compilador de C, etc.): **102**
 - **Sin portar** (pendientes de implementar, incluidas las parciales): **0**
 
@@ -34,7 +34,7 @@ Comprobacion: total = portadas + no necesarias + sin portar (528 = 426 + 102 + 0
 | Moving | 8 | 8 | 8 | 0 | 0 | 0 | 0 |
 | Save and load | 61 | 27 | 7 | 20 | 34 | 0 | 0 |
 | Sound | 13 | 11 | 10 | 1 | 2 | 0 | 0 |
-| Stardust | 7 | 7 | 7 | 0 | 0 | 0 | 0 |
+| Stardust | 7 | 7 | 3 | 0 | 0 | 4 | 0 |
 | Start and end | 8 | 8 | 3 | 5 | 0 | 0 | 0 |
 | Status | 7 | 7 | 7 | 0 | 0 | 0 | 0 |
 | Tactics | 8 | 7 | 7 | 0 | 1 | 0 | 0 |
@@ -43,7 +43,7 @@ Comprobacion: total = portadas + no necesarias + sin portar (528 = 426 + 102 + 0
 | Universe | 34 | 32 | 32 | 0 | 2 | 0 | 0 |
 | Utility routines | 18 | 1 | 1 | 0 | 17 | 0 | 0 |
 | Workspaces | 7 | 0 | 0 | 0 | 7 | 0 | 0 |
-| **Total** | **528** | **426** | **354** | **72** | **102** | **0** | **0** |
+| **Total** | **528** | **426** | **350** | **72** | **102** | **4** | **0** |
 
 Columnas: *Portadas* = verificadas + no verificables + pendientes de verificar (incluye los equivalentes propios); *No verificables* = portadas que no tienen equivalente comparable en el original (estado no-verificable: no se piden en las rondas de verificacion); *Pendientes verificar* = estados transcripcion, sin-verificar y propia; *Pendientes implementar* = sin portar o parciales.
 
@@ -100,7 +100,7 @@ Columnas: *Portadas* = verificadas + no verificables + pendientes de verificar (
 | SPBT | The bitmap definition for the space station indicator bulb | verificada | `bulb_s` | pixeles de la bombilla E (X = 56) y S (X = 192) en XOR con BULB y letter2 reales sobre la pantalla hires; make test_dash (casos E y P) |
 | MSBAR | Draw a specific indicator in the dashboard's missile bar | verificada | `msbar` | make test_dash (2.000 casos por rutina con Maths real; HLOIN, VLOIN, PIXEL y CPIX registran sus argumentos) |
 | msloc | The screen x-coordinates of the four missile indicators on the | verificada | `msloc` | make test_dash (2.000 casos por rutina con Maths real; HLOIN, VLOIN, PIXEL y CPIX registran sus argumentos) |
-| SCAN | Display the current ship on the scanner | verificada | `space_scan` | CPIX (cabeza) y VLOIN (palo) con scacol y recorte a 146..190; make test_dash (2.000 casos por rutina con Maths real; HLOIN, VLOIN, PIXEL y CPIX registran sus argumentos); la llamada con color 0 no se dibuja en el port |
+| SCAN | Display the current ship on the scanner | verificada | `space_scan` | CPIX (cabeza) y VLOIN (palo) con scacol y recorte a 146..190; make test_dash (2.000 casos por rutina con Maths real; HLOIN, VLOIN, PIXEL y CPIX registran sus argumentos); la llamada con color 0 no se dibuja en el port; colores propios en el QL (scan_color, docs/DECISIONES.md: Colores del radar) |
 
 ## Drawing circles (9 portadas de 9)
 
@@ -112,7 +112,7 @@ Columnas: *Portadas* = verificadas + no verificables + pendientes de verificar (
 | HFS2 | Draw the launch or hyperspace tunnel | verificada | `tunnel_draw` | HFS1/HFL1 contra el 6502 (make test_planet); STP 4 hiperespacio, 8 lanzamiento; el color (blanco) es una eleccion propia |
 | TT14 | Draw a circle with crosshairs on a chart | verificada | `tt14` | make test_charts (TT126 en la local; cruz, K de SCALEY/SCALEY2 y TT128) |
 | TT128 | Draw a circle on a chart | verificada | `tt14` | make test_planet (circulo de las cartas con CIRCLE2) |
-| CIRCLE | Draw a circle for the planet | verificada | `circle_draw` | make test_planet (secuencias de PLANET contra el 6502) |
+| CIRCLE | Draw a circle for the planet | verificada | `circle_draw` | make test_planet (secuencias de PLANET contra el 6502); en la vista nativa de vuelo el planeta es propio: contorno, meridianos y crater como poligonales (arcs.c / ql_arcs.asm, docs/PLANETA.md) |
 | CIRCLE2 | Draw a circle (for the planet or chart) | verificada | `circle2_draw` | make test_planet (secuencias de PLANET contra el 6502) |
 | CHKON | Check whether any part of a circle appears on the extended screen | verificada | `sun_chkon` | make test_planet (secuencias de PLANET contra el 6502) |
 
@@ -152,7 +152,7 @@ Columnas: *Portadas* = verificadas + no verificables + pendientes de verificar (
 
 | Rutina | Resumen | Estado | C | Nota |
 |---|---|---|---|---|
-| PIXEL2 | Draw a stardust particle relative to the screen centre | verificada | `pixel2` | make test_stars (con el acarreo con que vuelve PIXEL) |
+| PIXEL2 | Draw a stardust particle relative to the screen centre | verificada | `pixel2` | solo stars6502.c, make test_stars (con el acarreo con que vuelve PIXEL) |
 | PIXEL | Draw a two-pixel dash, three-pixel dash or double-height | verificada | `gfx_dust` | make test_lines punto a punto (2 o 3 puntos segun ZZ y dos filas si ZZ < 80; el QL no muestra x >= 256) |
 | TWOS3 | Ready-made two-pixel and three-pixel bytes in white, with an extra | no-necesaria |  | tabla de bytes de 2 y 3 puntos del modo hires del Apple II; gfx_dust pone los puntos directamente (make test_lines) |
 | TWOS | Ready-made bytes for drawing one-pixel dots in the space view | no-necesaria |  | tabla de un punto del modo hires del Apple II; loin_draw pone el punto directamente (make test_lines) |
@@ -175,7 +175,7 @@ Columnas: *Portadas* = verificadas + no verificables + pendientes de verificar (
 
 | Rutina | Resumen | Estado | C | Nota |
 |---|---|---|---|---|
-| scacol | Ship colours on the scanner | verificada | `scacol`, `space_scacol` | make test_draw (tabla); CYAN y MAG son WHITE en el Apple II: el QL los muestra en cian y magenta |
+| scacol | Ship colours on the scanner | verificada | `scacol`, `space_scacol` | make test_draw (tabla); CYAN y MAG son WHITE en el Apple II; el QL usa colores propios (scan_color) y scacol solo sirve para las pruebas |
 | DOEXP | Draw an exploding ship | verificada | `doexp` | make test_draw (CPIX con X, Y y COL; monton, INWK+31 y RAND); el color de las particulas (azul/rojo/fuzzy/otro del Apple II) se muestra como cian/rojo/amarillo/blanco |
 | exlook | A table to shift X left by one place when X is 0 or 1 | no-necesaria |  | tabla de EXNO (sonido de explosion): el sonido ya esta en sound.c |
 | SHPPT | Draw a distant ship as a point rather than a full wireframe | verificada | `ship_shppt` |  |
@@ -328,7 +328,7 @@ Columnas: *Portadas* = verificadas + no verificables + pendientes de verificar (
 | log | Binary logarithm table (high byte) | verificada | `em_logL`, `em_alogh` | tablas de logaritmos y antilogaritmos de emath.c, comprobadas con FMLTU y DVID4 |
 | logL | Binary logarithm table (low byte) | verificada | `em_logL`, `em_alogh` | tablas de logaritmos y antilogaritmos de emath.c, comprobadas con FMLTU y DVID4 |
 | alogh | Binary antilogarithm table | verificada | `em_logL`, `em_alogh` | tablas de logaritmos y antilogaritmos de emath.c, comprobadas con FMLTU y DVID4 |
-| PIX1 | Calculate (YY+1 SYL+Y) = (A P) + (S R) and draw stardust particle | verificada | `pixel2` | ADD + PIXEL2 dentro del polvo estelar: make test_stars |
+| PIX1 | Calculate (YY+1 SYL+Y) = (A P) + (S R) and draw stardust particle | verificada | `pixel2` | ADD + PIXEL2 dentro del polvo estelar (solo stars6502.c): make test_stars |
 | MAS3 | Calculate A = x_hi^2 + y_hi^2 + z_hi^2 in the K% block | verificada | `sm_mas3` | make test_geom (codigo original en el emulador) |
 | VCSU1 | Calculate vector K3(8 0) = [x y z] - coordinates of the sun or | verificada | `sm_vcsu1` | VCSUB con V = K% + NI: make test_geom (VCSUB) |
 | VCSUB | Calculate vector K3(8 0) = [x y z] - coordinates in (A V) | verificada | `sm_vcsub` | make test_geom (codigo original en el emulador) |
@@ -397,9 +397,9 @@ Columnas: *Portadas* = verificadas + no verificables + pendientes de verificar (
 | FAROF2 | Compare x_hi, y_hi and z_hi with A | verificada | `sm_farof2`, `ships_part14`, `farof` | make test_geom; FAROF2 con 192 en la parte 14 y con 224 (FAROF) al quitar naves |
 | MAS4 | Calculate a cap on the maximum distance to a ship | verificada | `sm_mas4` | make test_geom (codigo original en el emulador) |
 | SPS1 | Calculate the vector to the planet and store it in XX15 | verificada | `sm_sps1` | make test_geom (codigo original en el emulador) |
-| TAS2 | Normalise the three-coordinate vector in K3 | verificada | `sm_tas2` | make test_geom (codigo original en el emulador) |
+| TAS2 | Normalise the three-coordinate vector in K3 | verificada | `sm_tas2` | make test_geom (codigo original en el emulador); la brujula usa sim_tas2 (exacto); TACTICS y DOCKIT siguen con esta (el original se queda corto: TIS2 pierde el acarreo, docs/SIMULACION.md) |
 | NORM | Normalise the three-coordinate vector in XX15 | verificada | `sm_norm` | make test_geom (codigo original en el emulador) |
-| TIDY | Orthonormalise the orientation vectors for a ship | verificada | `sm_tidy` | make test_geom (codigo original en el emulador) |
+| TIDY | Orthonormalise the orientation vectors for a ship | verificada | `sm_tidy` | make test_geom (codigo original en el emulador); en el juego: version propia con Gram-Schmidt (sim_tidy / ql_sim_tidy, docs/SIMULACION.md) |
 | LL51 | Calculate the dot product of XX15 and XX16 | verificada | `ship_ll51` |  |
 
 ## Missions (10 portadas de 16, 6 no necesarias)
@@ -428,13 +428,13 @@ Columnas: *Portadas* = verificadas + no verificables + pendientes de verificar (
 | Rutina | Resumen | Estado | C | Nota |
 |---|---|---|---|---|
 | MVT3 | Calculate K(3 2 1) = (x_sign x_hi x_lo) + K(3 2 1) | verificada | `sm_mvt3` | make test_geom (codigo original en el emulador) |
-| MVS5 | Apply a 3.6 degree pitch or roll to an orientation vector | verificada | `mvs5` | make test_move (3.000 casos con Maths, TIDY y FMLTU/MLTU2 reales; SCAN y TACTICS registran) |
+| MVS5 | Apply a 3.6 degree pitch or roll to an orientation vector | verificada | `mvs5` | make test_move (3.000 casos con Maths, TIDY y FMLTU/MLTU2 reales; SCAN y TACTICS registran); en el juego: version propia (sim.c mvs5n / ql_sim.asm mvs5) |
 | SFS2 | Move a ship in space along one of the coordinate axes | verificada | `sfs2` | dentro de SFS1 (make test_laser, nave madre = estacion) |
-| MVEIT | Move current ship: Tidy the orientation vectors | verificada | `mveit` | make test_move (3.000 casos con Maths, TIDY y FMLTU/MLTU2 reales; SCAN y TACTICS registran); encontro que el acarreo de MLTU2 no era el bit bajo del producto: es el ultimo bit que sale de ROR P (siempre 0), ahora MLTU2 esta transcrita literalmente en move.c; TACTICS/SCAN son ganchos (move_tactics_hook, space_scan_hook) |
+| MVEIT | Move current ship: Tidy the orientation vectors | verificada | `mveit` | make test_move (3.000 casos con Maths, TIDY y FMLTU/MLTU2 reales; SCAN y TACTICS registran); encontro que el acarreo de MLTU2 no era el bit bajo del producto: es el ultimo bit que sale de ROR P (siempre 0), ahora MLTU2 esta transcrita literalmente en move.c; TACTICS/SCAN son ganchos (move_tactics_hook, space_scan_hook); EN EL JUEGO (SIM_NATIVE) la sustituye la version propia sim_mveit + ql_sim_move (no es transcripcion: docs/SIMULACION.md, make test_sim y test_simasm) |
 | MVT1 | Calculate (x_sign x_hi x_lo) = (x_sign x_hi x_lo) + (A R) | verificada | `mvt1` | make test_move (3.000 casos con Maths, TIDY y FMLTU/MLTU2 reales; SCAN y TACTICS registran) |
-| MVS4 | Apply pitch and roll to an orientation vector | verificada | `mvs4` | make test_move (3.000 casos con Maths, TIDY y FMLTU/MLTU2 reales; SCAN y TACTICS registran) |
+| MVS4 | Apply pitch and roll to an orientation vector | verificada | `mvs4` | make test_move (3.000 casos con Maths, TIDY y FMLTU/MLTU2 reales; SCAN y TACTICS registran); en el juego: version propia (sim.c rot_vec / ql_sim.asm rotvec, componente completa) |
 | MVT6 | Calculate (A P+2 P+1) = (x_sign x_hi x_lo) + (A P+2 P+1) | verificada | `mvt6` | make test_move (3.000 casos con Maths, TIDY y FMLTU/MLTU2 reales; SCAN y TACTICS registran) |
-| MV40 | Rotate the planet or sun's location in space by the amount of | verificada | `mv40`, `mv40_pre`, `mv45` | make test_move (3.000 casos con Maths, TIDY y FMLTU/MLTU2 reales; SCAN y TACTICS registran) (MV40 hasta MV45 y MV45 por separado); K2 byte 0 vale 0 como en el original (nadie lo escribe) |
+| MV40 | Rotate the planet or sun's location in space by the amount of | verificada | `mv40`, `mv40_pre`, `mv45` | make test_move (3.000 casos con Maths, TIDY y FMLTU/MLTU2 reales; SCAN y TACTICS registran) (MV40 hasta MV45 y MV45 por separado); K2 byte 0 vale 0 como en el original (nadie lo escribe); en el juego: version propia (sim_move / ql_sim_move, docs/SIMULACION.md) |
 
 ## Save and load (27 portadas de 61, 34 no necesarias)
 
@@ -524,13 +524,13 @@ Columnas: *Portadas* = verificadas + no verificables + pendientes de verificar (
 
 | Rutina | Resumen | Estado | C | Nota |
 |---|---|---|---|---|
-| FLIP | Reflect the stardust particles in the screen diagonal and redraw | verificada | `stars_flip` | make test_stars |
-| STARS | The main routine for processing the stardust | verificada | `stars_update` | make test_stars (las 4 vistas) |
-| STARS1 | Process the stardust for the front view | verificada | `stars1` | make test_stars (con los acarreos de KILL1: C = 1 tras CMP |
-| STARS6 | Process the stardust for the rear view | verificada | `stars6` | make test_stars |
-| STARS2 | Process the stardust for the left or right view | verificada | `stars2` | make test_stars (con ST2; KILL2 con C = 0 o 1 segun BCC/BEQ) |
-| NWSTARS | Initialise the stardust field | verificada | `stars_new` | a traves de nWq (make test_stars); el original no crea el polvo si QQ11 != 0 (va a WPSHPS): aqui solo se llama en la vista espacial |
-| nWq | Create a random cloud of stardust | verificada | `stars_new` | make test_stars (el primer DORND con el acarreo de entrada; cae en WPSHPS, que el port hace aparte) |
+| FLIP | Reflect the stardust particles in the screen diagonal and redraw | propia | `stars_flip` | el juego usa la version propia (stars.c); la de stars6502.c esta verificada con make test_stars |
+| STARS | The main routine for processing the stardust | propia | `stars_update`, `dust_step_c`, `ql_dust` | polvo propio desde 2026-12-11 (docs/ESTRELLAS.md; make test_starsnew test_dustasm); la transcripcion verificada (make test_stars, las 4 vistas) sigue en stars6502.c, solo para test_stars |
+| STARS1 | Process the stardust for the front view | verificada | `stars1` | solo stars6502.c, make test_stars (con los acarreos de KILL1: C = 1 tras CMP |
+| STARS6 | Process the stardust for the rear view | verificada | `stars6` | solo stars6502.c, make test_stars |
+| STARS2 | Process the stardust for the left or right view | verificada | `stars2` | solo stars6502.c, make test_stars (con ST2; KILL2 con C = 0 o 1 segun BCC/BEQ) |
+| NWSTARS | Initialise the stardust field | propia | `stars_new` | version propia en stars.c; la de stars6502.c verificada a traves de nWq (make test_stars); el original no crea el polvo si QQ11 != 0 (va a WPSHPS): aqui solo se llama en la vista espacial |
+| nWq | Create a random cloud of stardust | propia | `stars_new` | version propia en stars.c (sin DORND del juego); la de stars6502.c verificada con make test_stars (el primer DORND con el acarreo de entrada; cae en WPSHPS, que el port hace aparte) |
 
 ## Start and end (8 portadas de 8)
 
@@ -562,7 +562,7 @@ Columnas: *Portadas* = verificadas + no verificables + pendientes de verificar (
 | Rutina | Resumen | Estado | C | Nota |
 |---|---|---|---|---|
 | TACTICS | Apply tactics: Process missiles, both enemy missiles and our own | verificada | `tactics` | las 7 partes (la 7 en dockit.c); 20.000 casos con nave hija, misiles, laser, ECM, capsula |
-| HITCH | Work out if the ship in INWK is in our crosshairs | verificada | `hitch` | incluido el borde del area de impacto |
+| HITCH | Work out if the ship in INWK is in our crosshairs | verificada | `hitch` | incluido el borde del area de impacto; en el juego: sim_hitch (misma descripcion, mismo resultado en 20.000 casos) |
 | FRS1 | Launch a ship straight ahead of us, below the laser sights | verificada | `frs1` | make test_equip |
 | FRMIS | Fire a missile from our ship | verificada | `frmis`, `missile_fire` | FRS1, GINF, ANGRY y ABORT reales: eventos de NWSHP, MESS, MSBAR (indicador y color) y SOHISS, NOMSL y el blanco; 1.500 casos (MSBAR con color BLACK deja A = 0 y FRMIS cae en ANGRY con ella), make test_equip; el argumento 120 de SOHISS no se captura desde el C |
 | ANGRY | Make a ship or station hostile, and if this is a ship then enable | verificada | `angry` | escribe en el bloque K% (INF); la estacion es la ranura 1 |
@@ -729,5 +729,5 @@ Columnas: *Portadas* = verificadas + no verificables + pendientes de verificar (
 | K% | Ship data blocks and ship line heaps | no-necesaria |  | bloques de las naves: matriz de state.c (state_slot) y un monton de lineas por ranura en ships.c |
 | Disk | Variables used by the disk operations and DOS 3.3 RWTS routines | no-necesaria |  | variables de las operaciones de disco y de la RWTS del DOS 3.3: el QL usa QDOS |
 | UP | Configuration variables | no-necesaria |  | variables de configuracion: se sustituyen por variables de C (state.c, sound.c); los interruptores se portaran con TGINT y DKS3 |
-| WP | Variables | no-necesaria |  | montones de la bola, del sol y de las naves y datos del polvo estelar: matrices de C (sun.c, stars.c, ships.c) |
+| WP | Variables | no-necesaria |  | montones de la bola, del sol y de las naves y datos del polvo estelar: matrices de C (sun.c, stars.c/stars6502.c, ships.c) |
 | Option | Variables that are predominantly used to store the game options | no-necesaria |  | variables de configuracion: se sustituyen por variables de C (state.c, sound.c); los interruptores se portaran con TGINT y DKS3 |

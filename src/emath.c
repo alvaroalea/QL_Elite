@@ -36,21 +36,21 @@ u8 em_multu(void)
 {
     unsigned p;
     if (zQ == 0) { zP = 0; return 0; }
-    p = (unsigned)zP * zQ;
+    p = EM_MUL8(zP, zQ);
     zP = (u8)p;
     return (u8)(p >> 8);
 }
 
 u8 em_mu11(u8 x)
 {
-    unsigned p = (unsigned)zP * x;
+    unsigned p = EM_MUL8(zP, x);
     zP = (u8)p;
     return (u8)(p >> 8);
 }
 
 u8 em_squa2(u8 a)
 {
-    unsigned p = (unsigned)a * a;
+    unsigned p = EM_MUL8(a, a);
     zP = (u8)p;
     return (u8)(p >> 8);
 }
@@ -63,7 +63,7 @@ u8 em_mult1(u8 a)
     u8 sign = (u8)((a ^ zQ) & 0x80);
     u8 ma = (u8)(a & 0x7F), mq = (u8)(zQ & 0x7F);
     if (mq == 0) { zP = 0; return 0; }
-    p = (unsigned)ma * mq;
+    p = EM_MUL8(ma, mq);
     zP = (u8)p;
     return (u8)(((p >> 8) & 0x7F) | sign);
 }
@@ -118,7 +118,7 @@ u8 em_mults(u8 a)
     unsigned p;
     u8 t = (u8)(a & 0x80), ma = (u8)(a & 0x7F);
     if (ma == 0) { zP1 = 0; zP = 0; return 0; }
-    p = (unsigned)(zP & 31) * ma;
+    p = EM_MUL8(zP & 31, ma);
     zP = (u8)p;
     return (u8)(((p >> 8) & 0x7F) | t);
 }

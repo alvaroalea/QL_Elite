@@ -12,6 +12,7 @@
 #include "tactics.h"
 #include "lines.h"
 #include "move.h"
+#include "sim.h"
 
 u8 las, las2, lasct, lasx, lasy, dly;
 u8 combat_view_on = 1;
@@ -132,6 +133,9 @@ u8 hitch(void)
 {
     u8 s, r, x;
     unsigned u;
+#ifdef SIM_NATIVE
+    return sim_hitch();                          /* HITCH propio (sim.c) */
+#endif
     if (inwk[8]) return 0;
     if (ztype & 0x80) return 0;
     if ((inwk[31] & 0x20) | inwk[1] | inwk[4]) return 0;

@@ -164,6 +164,13 @@ class CPU:
                     self.natives[tgt](self)
             elif base == 'bsr':
                 self.a[7] -= 4; self.wr(self.a[7], 4, pc + 0x10000); pc = self.labels[args[0]]
+            elif base == 'movem' and re.match(r'^-?\$?[0-9A-Fa-f]*\((a[0-6])\)$', args[0].strip()):
+                addr = self.ea_addr(args[0].strip(), size)              # movem.w/.l d(An),lista: carga (.w extiende el signo)
+                for k, i in self.regs_list(args[1]):
+                    v = self.rd(addr, size); addr += size
+                    if size == 2: v = (v | 0xFFFF0000) if v & 0x8000 else v
+                    if k == 'd': self.d[i] = v & M32
+                    else: self.a[i] = v & M32
             elif base == 'movem':
                 if args[1].replace(' ', '') == '-(sp)':
                     for k, i in reversed(self.regs_list(args[0])):
@@ -231,19 +238,53 @@ class CPU:
                 else:
                     self.d[i] = ((r & 0xFFFF) << 16) | q; self.v = 0
                     self.n = (q >> 15) & 1; self.z = int(q == 0); self.c = 0
+            elif base == 'divs':                                # 32 / 16 con signo: cociente hacia cero, resto con el signo del dividendo
+                dv = self.get(args[0], 2); i = int(args[1][1]); dd = self.d[i] & M32
+                dv = dv - 0x10000 if dv & 0x8000 else dv
+                dd = dd - 0x100000000 if dd & 0x80000000 else dd
+                assert dv != 0
+                q = abs(dd) // abs(dv); q = -q if (dd < 0) != (dv < 0) else q
+                r = dd - q * dv
+                if q < -0x8000 or q > 0x7FFF: self.v = 1
+                else:
+                    self.d[i] = ((r & 0xFFFF) << 16) | (q & 0xFFFF); self.v = 0
+                    self.n = (q >> 15) & 1 if q >= 0 else 1; self.z = int(q == 0); self.c = 0
+            elif base == 'muls':                                # 16 x 16 con signo -> 32
+                a = self.get(args[0], 2); i = int(args[1][1]); b = self.d[i] & 0xFFFF
+                a = a - 0x10000 if a & 0x8000 else a
+                b = b - 0x10000 if b & 0x8000 else b
+                r = (a * b) & M32
+                self.d[i] = r; self.flags_logic(r, 4)
+            elif base == 'mulu':                                # 16 x 16 sin signo -> 32
+                a = self.get(args[0], 2); i = int(args[1][1]); b = self.d[i] & 0xFFFF
+                r = (a * b) & M32
+                self.d[i] = r; self.flags_logic(r, 4)
+            elif base == 'swap':                                # intercambia las dos palabras de Dn
+                i = int(args[0][1]); v = self.d[i]
+                v = ((v << 16) | (v >> 16)) & M32
+                self.d[i] = v; self.flags_logic(v, 4)
+            elif base == 'ext':                                 # ext.w (byte -> palabra) y ext.l (palabra -> larga)
+                i = int(args[0][1]); v = self.d[i]
+                if size == 2:
+                    b = v & 0xFF; b = (b | 0xFF00) if b & 0x80 else b
+                    self.d[i] = (v & 0xFFFF0000) | b; self.flags_logic(b, 2)
+                else:
+                    w = v & 0xFFFF; w = (w | 0xFFFF0000) if w & 0x8000 else w
+                    self.d[i] = w & M32; self.flags_logic(w, 4)
             elif base == 'clr':
                 self.put(args[0], size, 0); self.n = 0; self.z = 1; self.v = self.c = 0
             elif base in ('and', 'or', 'eor'):
                 s = self.get(args[0], size); d = self.get(args[1], size)
                 r = {'and': s & d, 'or': s | d, 'eor': s ^ d}[base]
                 self.put(args[1], size, r); self.flags_logic(r, size)
-            elif base in ('lsr', 'lsl'):
+            elif base in ('lsr', 'lsl', 'asr'):
                 if len(args) == 1: raise ValueError('lsr de memoria no soportado')
                 cnt = self.num(args[0][1:]) if args[0].startswith('#') else self.d[int(args[0][1])] & 63
                 v = self.get(args[1], size); bits = 8 * size; mask = (1 << bits) - 1
                 c = 0
                 for _ in range(cnt):
                     if base == 'lsr': c = v & 1; v >>= 1
+                    elif base == 'asr': c = v & 1; v = (v >> 1) | (v & (1 << (bits - 1)))
                     else: c = (v >> (bits - 1)) & 1; v = (v << 1) & mask
                 self.put(args[1], size, v); self.flags_logic(v, size)
                 self.c = c if cnt else 0

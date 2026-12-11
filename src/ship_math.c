@@ -1,4 +1,5 @@
 #include "ship_math.h"
+#include "sim.h"
 
 u8 sm_x, sm_y, sm_c, sm_a;
 
@@ -172,6 +173,10 @@ u8 sm_tis3(u8 a, u8 x, u8 y)
 void sm_tidy(void)
 {
     u8 a, x, y;
+#ifdef SIM_NATIVE
+    sim_tidy();                                  /* TIDY propio (sim.c) */
+    return;
+#endif
     zx15[0] = inwk[10]; zx15[1] = inwk[12]; zx15[2] = inwk[14];
     sm_norm();
     inwk[10] = zx15[0]; inwk[12] = zx15[1]; inwk[14] = zx15[2];

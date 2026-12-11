@@ -41,12 +41,15 @@ int main(void)
     ctl_read(&c);
     check(c.roll_left && c.pitch_up && c.fire && !c.speed_up && !c.roll_right && !c.slow_down && !c.pitch_down, "cursores: izquierda = alabeo izq., abajo = cabeceo arriba (el espacio dispara)");
     memset(host_matrix, 0, 8);
-    press(K_D); press(K_RIGHT); press(K_UP); press(K_ESC); press(K_T); press(K_M); key_scan();
+    press(K_F); press(K_RIGHT); press(K_UP); press(K_ESC); press(K_T); press(K_M); key_scan();
     ctl_read(&c);
-    check(c.slow_down && c.roll_right && c.pitch_down && c.escape_pod && c.target && c.missile && !c.fire && !c.speed_up, "D frena, alabeo der., picar (arriba), pod, objetivo y misil");
+    check(c.slow_down && c.roll_right && c.pitch_down && c.escape_pod && c.target && c.missile && !c.fire && !c.speed_up, "F frena, alabeo der., picar (arriba), pod, objetivo y misil");
     memset(host_matrix, 0, 8);
-    press(K_F); key_scan(); ctl_read(&c);
-    check(c.speed_up && !c.slow_down, "F acelera");
+    press(K_A); press(K_D); key_scan(); ctl_read(&c);
+    check(!c.fire && !c.slow_down, "A ya no dispara ni D frena");
+    memset(host_matrix, 0, 8);
+    press(K_G); key_scan(); ctl_read(&c);
+    check(c.speed_up && !c.slow_down, "G acelera");
     memset(host_matrix, 0, 8);
     press(K_SPACE); press(K_SLASH); key_scan(); ctl_read(&c);
     check(c.fire && !c.speed_up && !c.slow_down, "el espacio dispara; / ya no frena ni el espacio acelera");
@@ -61,8 +64,8 @@ int main(void)
     check(joy_read(1) == (JOY_LEFT | JOY_FIRE), "joystick 1: izquierda + disparo");
     ctl_joystick = 1; ctl_read(&c);
     check(c.roll_left && c.fire && !c.speed_up, "con el CTL1 el espacio dispara y no acelera");
-    press(K_F); key_scan(); ctl_read(&c);
-    check(c.speed_up && c.fire, "con el CTL1 F acelera y el espacio sigue disparando");
+    press(K_G); key_scan(); ctl_read(&c);
+    check(c.speed_up && c.fire, "con el CTL1 G acelera y el espacio sigue disparando");
 
     /* joystick 2 (F1..F5) en la fila 0 */
     memset(host_matrix, 0, 8);
@@ -123,22 +126,40 @@ int main(void)
     check(key_getchar() == 8, "menus: CTRL+Izq = borrar (fila 7 siempre leida)");
     memset(host_matrix, 0, 8);
     key_ctx_flight(); host_reads = 0; key_scan();
-    check(host_reads == 4, "vuelo: 4 lecturas por scan (filas 1, 3 y 4 + una rotando)");
-    press(K_9); { int n = 0; while (!key_down(K_9) && n < 10) { key_scan(); n++; } check(key_down(K_9) && n <= 5, "vuelo: la fila 5 (9) se lee rotando, en <= 5 scans"); }
+    check(host_reads == 3, "vuelo sin cola de QDOS: 3 lecturas por scan (filas 1 y 3 + una rotando)");
+    press(K_9); { int n = 0; while (!key_down(K_9) && n < 10) { key_scan(); n++; } check(key_down(K_9) && n <= 6, "vuelo: la fila 5 (9) se lee rotando, en <= 6 scans"); }
     memset(host_matrix, 0, 8);
     for (i = 0; i < 8; i++) key_scan();
-    press(K_4); press(K_B); press(K_E); press(K_SHIFT);
-    for (i = 0; i < 5; i++) key_scan();
-    check(key_down(K_4) && key_down(K_B) && key_down(K_E) && key_down(K_SHIFT), "vuelo: las filas 0, 2, 6 y 7 se leen en 5 scans");
+    press(K_4); press(K_B); press(K_E); press(K_SHIFT); press(K_A);
+    for (i = 0; i < 6; i++) key_scan();
+    check(key_down(K_4) && key_down(K_B) && key_down(K_E) && key_down(K_SHIFT) && key_down(K_A), "vuelo: las filas 0, 2, 4, 6 y 7 se leen en 6 scans");
     memset(host_matrix, 0, 8);
-    press(K_A); press(K_D); press(K_F); press(K_G); press(K_LEFT); key_scan();
-    check(key_down(K_A) && key_down(K_D) && key_down(K_F) && key_down(K_G) && key_down(K_LEFT), "vuelo: las filas 1, 3 y 4 (cursores, F, G, A, D) se leen en cada scan");
+    press(K_F); press(K_G); press(K_SPACE); press(K_LEFT); key_scan();
+    check(key_down(K_F) && key_down(K_G) && key_down(K_SPACE) && key_down(K_LEFT), "vuelo: las filas 1 y 3 (cursores, espacio, F, G) se leen en cada scan");
     memset(host_matrix, 0, 8);
     ctl_joystick = 2; key_ctx_flight(); host_reads = 0; key_scan();
-    check(host_reads == 5, "vuelo con joystick 2: 5 lecturas (la fila 0 pasa a rapida)");
+    check(host_reads == 4, "vuelo con joystick 2: 4 lecturas (la fila 0 pasa a rapida)");
     press(K_F1); key_scan();
     check(key_down(K_F1), "vuelo con joystick 2: la fila 0 (F1..F5) es rapida");
     ctl_joystick = 0;
+
+    /* con la cola de QDOS (como en el QL): KEYROW solo para las filas de teclas mantenidas, pulsaciones de la cola */
+    {
+        extern int key_os_queue, host_chars[16], host_nchars;
+        key_init(); memset(host_matrix, 0, 8); host_nchars = 0;
+        key_os_queue = 1;
+        key_ctx_menu(); host_reads = 0; key_scan();
+        check(host_reads == 1, "cola de QDOS, menus: 1 lectura (fila 1)");
+        key_ctx_flight(); host_reads = 0; key_scan();
+        check(host_reads == 2, "cola de QDOS, vuelo: 2 lecturas (filas 1 y 3)");
+        press(K_M); key_scan();
+        check(key_getchar() == -1, "cola de QDOS: la matriz no genera caracteres");
+        host_chars[0] = 'm'; host_chars[1] = 'J'; host_nchars = 2; key_scan();
+        check(key_getchar() == 'm' && key_getchar() == 'J' && key_getchar() == -1, "cola de QDOS: los caracteres salen de la cola, en orden");
+        check(key_now(K_TAB) == 0, "key_now: TAB suelto"); press(K_TAB);
+        host_reads = 0; check(key_now(K_TAB) == 1 && host_reads == 1, "key_now: TAB pulsado, una lectura");
+        key_os_queue = 0; key_init();
+    }
 
     printf("%d comprobaciones, %d fallos\n", total, fails);
     return fails != 0;

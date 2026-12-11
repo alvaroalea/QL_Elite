@@ -30,12 +30,17 @@
 
 /* Backend: devuelve el byte de la fila (bit a 1 = tecla pulsada). */
 int ql_read_row(int row);
+/* Backend: con key_os_queue != 0 (QL) las pulsaciones (caracteres) salen de ql_read_char (cola de la consola de QDOS, -1 = vacia)
+   y KEYROW solo lee las filas rapidas del contexto; con 0 (PC) salen de los flancos de la matriz */
+extern int key_os_queue;
+int ql_read_char(void);
 
 void key_init(void);
 void key_set_rows(u8 mask);        /* filas a leer en cada key_scan (bit n = fila n); cada fila cuesta una llamada al IPC */
 void key_set_scan(u8 fast, u8 slow);   /* fast: filas de cada scan; slow: filas que se leen de una en una, rotando */
-void key_ctx_menu(void);           /* menus: filas 1 y 7 siempre, el resto rotando (3 lecturas por scan) */
-void key_ctx_flight(void);         /* vuelo: filas 1, 3 y 4 siempre; 0, 2, 5, 6 y 7 rotando (4 lecturas por scan) */
+void key_ctx_menu(void);           /* menus: fila 1 (1 lectura por scan en el QL; sin cola de QDOS tambien la 7 y el resto rotando) */
+void key_ctx_flight(void);         /* vuelo: filas 1 y 3 (2 lecturas por scan en el QL; sin cola de QDOS el resto rotando) */
+int  key_now(u8 k);                /* lee ya la tecla con KEYROW (para una fila fuera del contexto, p. ej. TAB al llegar del hiperespacio) */
 void key_scan(void);               /* lee las filas, calcula flancos y llena la cola de caracteres */
 int  key_down(u8 k);               /* tecla mantenida */
 int  key_pressed(u8 k);            /* paso a pulsada en este scan */
@@ -52,7 +57,8 @@ int  key_getchar(void);            /* siguiente caracter ASCII (disposicion UK),
 #define JOY_FIRE  16
 int joy_read(int port);            /* port 1 o 2; usa las filas ya leidas por key_scan */
 
-/* Controles de vuelo de Elite: cursores = alabeo y cabeceo (y joystick CTL1), F acelerar, D frenar, A o espacio laser, resto como el original */
+/* Controles de vuelo de Elite: cursores = alabeo y cabeceo (y joystick CTL1), G acelerar, F frenar, espacio laser; el resto son pulsaciones
+   (caracteres de key_getchar), como el original salvo S = salto galactico */
 struct controls {
     u8 slow_down, speed_up, roll_left, roll_right, pitch_up, pitch_down, fire;      /* primarios */
     u8 bomb, escape_pod, target, unarm, missile, ecm, jump, dock, undock;            /* secundarios */

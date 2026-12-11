@@ -6,6 +6,7 @@
 #include "ship3d.h"
 #include "shipdata.h"
 #include "ships.h"
+#include "sim.h"
 
 u8 move_xsav;
 void (*move_tactics_hook)(void) = 0;
@@ -225,6 +226,10 @@ void mveit(void)
     unsigned s;
     int d, cc;
     const u8 *bp;
+#ifdef SIM_NATIVE
+    sim_mveit();                                 /* simulacion propia (sim.c) */
+    return;
+#endif
     if ((inwk[31] & 0xA0) != 0) goto mv30;
     if (((mcnt ^ move_xsav) & 15) == 0) sm_tidy();
     if (ztype & 0x80) { mv40(); return; }

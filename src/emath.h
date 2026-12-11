@@ -4,6 +4,10 @@
 #define EMATH_H
 #include "platform.h"
 
+/* Producto de dos valores de 8 bits sin signo. Con int de 32 bits, c68 hace (unsigned)a * b con una llamada a .Xulmul; con los
+   operandos en unsigned short emite un mulu directo. El resultado (<= 65025) es el mismo con int de 16 o de 32 bits */
+#define EM_MUL8(a, b) ((unsigned)((unsigned short)(a) * (unsigned short)(b)))
+
 extern u8 zP, zP1, zQ, zR, zS, zT, zU;      /* P, P+1, Q, R, S, T, U */
 extern u8 em_x;                             /* registro X devuelto por MAD/ADD */
 extern u8 em_carry;                         /* flag C devuelto por FMLTU */

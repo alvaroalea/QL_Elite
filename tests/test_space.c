@@ -213,7 +213,7 @@ int main(void)
             a0 = alpha; a1 = alp2[0]; b0 = bet2[0]; b1 = bet2[1];
             stars_set_speed(zDELTA);
             stars_update((u8)k);
-            check(alpha == a0 && alp2[0] == a1 && bet2[0] == b0 && bet2[1] == b1, "polvo: STARS2 restaura ALPHA, ALP2 y BET2");
+            check(alpha == a0 && alp2[0] == a1 && bet2[0] == b0 && bet2[1] == b1, "polvo: no cambia ALPHA, ALP2 ni BET2");
         }
         memcpy(snap, screen, 32768);
         gfx_clear(C_BLACK);
@@ -226,11 +226,12 @@ int main(void)
     }
     /* FLIP: dos veces es la identidad */
     {
-        u8 sx0[NOST + 1], sy0[NOST + 1];
+        struct dust_p p0[NOST];
         game_new(); gfx_clear(C_BLACK); stars_new();
-        memcpy(sx0, sx, sizeof sx0); memcpy(sy0, sy, sizeof sy0);
+        memcpy(p0, dust_p, sizeof p0);
         gfx_clear(C_BLACK); stars_flip(); stars_flip();
-        check(memcmp(sx0, sx, sizeof sx0) == 0 && memcmp(sy0, sy, sizeof sy0) == 0, "FLIP dos veces devuelve las particulas a su sitio");
+        for (i = 0, k = 1; i < NOST; i++) if (p0[i].x != dust_p[i].x || p0[i].y != dust_p[i].y || p0[i].z != dust_p[i].z) k = 0;
+        check(k, "FLIP dos veces devuelve las particulas a su sitio");
     }
 
     /* tunel de hiperespacio: dibujar dos veces con el mismo paso borra todo (XOR) y no se sale de la vista */

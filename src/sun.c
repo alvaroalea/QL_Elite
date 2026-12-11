@@ -1,6 +1,7 @@
 /* SUN, CIRCLE y apoyo: transcripcion de la fuente de referencia (Elite Apple II) con sus acarreos y saltos.
    Diferencias: HLOIN/LOIN son las primitivas XOR de gfx.c (el original enmascara a pixeles pares por el modo Apple II). */
 #include "sun.h"
+#include "arcs.h"
 #include "state.h"
 #include "emath.h"
 #include "ship3d.h"
@@ -480,12 +481,6 @@ void sun_draw(void)
    vertical 1,2 K, centro (K3, K4) del espacio del original llevado a la pantalla con view_ty. Sin montones de segmentos: borrar =
    volver a dibujar con los mismos datos (el planeta recuerda los del ultimo dibujo). */
 #define NAT_BOT 159                              /* ultima linea de la vista nativa */
-#define ELL_TAB 608                              /* tramos por fila (2 bytes): ry <= (6 * 248 + 2) / 5 = 298 */
-static int ell_valid = 0, ell_cx, ell_cy, ell_rx, ell_ry;
-static u8 ell_col;
-static unsigned short ell_tabw[2][ELL_TAB];      /* tabla de tramos del contorno viejo y del nuevo (se alternan; solo se recalcula si cambia el radio): bytes en modo 8, palabras en modo 4 (a los 512 puntos) */
-#define ELL_T(i) ((u8 *)ell_tabw[i])
-static int ell_cur = 0;                          /* tabla del contorno dibujado (ELL_T(ell_cur)) */
 
 static void ell_params(int *cx, int *cy, int *rx, int *ry)
 {
@@ -499,191 +494,31 @@ static void ell_params(int *cx, int *cy, int *rx, int *ry)
     *ry = (6 * zK[0] + 2) / 5;                   /* alto / ancho = 1,2 (el aspecto del monitor), redondeado */
 }
 
+/* Contorno, meridianos y crater: poligonales de arcs.c (ql_arcs.asm) */
+static void ell_erase(void) { arcs_erase(); }
 
-/* ---- Meridianos y crater (PL9 partes 2 y 3, PLS1..PLS5 y PLS22 de Elite-A; el Apple II solo tiene el circulo) ----
-   Con el planeta entero en pantalla (K < 256) y radio >= 6, el tipo 128 lleva dos semielipses (meridianos a 90 grados entre si, la
-   mitad que da la cara) y el tipo 130 un crater (elipse completa desplazada, solo si roofv_z >= 0). Cada figura es un centro y dos
-   vectores de pantalla u, w: P(t) = c + u cos t + w sin t (t en 1/64 de vuelta, y invertida). Son poligonales de 64/STP segmentos
-   (STP = 2, 4 u 8 segun el radio) que se dibujan en XOR con recorte; el borrado repite exactamente los mismos segmentos. Al cambiar
-   de fotograma se sustituye segmento a segmento (los iguales no se tocan), asi no desaparece la figura entera. Cada segmento no
-   incluye su punto final (lo pone el siguiente), porque en XOR el vertice compartido se borraria. */
-#define ARC_PTS 33
-static int arc_n[2];                                /* puntos de cada poligonal dibujada (0 = ninguna) */
-static int arc_x[2][ARC_PTS], arc_y[2][ARC_PTS];
-static u8 arc_col;
-
-static int arc_clip(int *x1, int *y1, int *x2, int *y2)   /* Cohen-Sutherland a 0..255 x 0..NAT_BOT; 0 si no se ve nada */
-{
-    int c1, c2, c, x = 0, y = 0;
-#define ARC_CODE(px, py) (((px) < 0) | (((px) > 255) << 1) | (((py) < 0) << 2) | (((py) > NAT_BOT) << 3))
-    c1 = ARC_CODE(*x1, *y1); c2 = ARC_CODE(*x2, *y2);
-    for (;;) {
-        if (!(c1 | c2)) return 1;
-        if (c1 & c2) return 0;
-        c = c1 ? c1 : c2;
-        if (c & 1)      { y = *y1 + (int)((long)(*y2 - *y1) * (0 - *x1) / (*x2 - *x1)); x = 0; }
-        else if (c & 2) { y = *y1 + (int)((long)(*y2 - *y1) * (255 - *x1) / (*x2 - *x1)); x = 255; }
-        else if (c & 4) { x = *x1 + (int)((long)(*x2 - *x1) * (0 - *y1) / (*y2 - *y1)); y = 0; }
-        else            { x = *x1 + (int)((long)(*x2 - *x1) * (NAT_BOT - *y1) / (*y2 - *y1)); y = NAT_BOT; }
-        if (c == c1) { *x1 = x; *y1 = y; c1 = ARC_CODE(x, y); }
-        else         { *x2 = x; *y2 = y; c2 = ARC_CODE(x, y); }
-    }
-}
-
-static void arc_seg(int x1, int y1, int x2, int y2)       /* un segmento en XOR sin su punto final */
-{
-    int ex = x2, ey = y2;
-    if (arc_clip(&x1, &y1, &x2, &y2)) {
-        loin_draw((u8)x1, (u8)y1, (u8)x2, (u8)y2, arc_col);
-        if (x2 == ex && y2 == ey) gfx_xor_pixel(x2, y2, arc_col);   /* el final solo si no se recorto (si no, es el borde) */
-    }
-}
-
-static void arc_poly_erase(int k)
-{
-    int i;
-    for (i = 0; i + 1 < arc_n[k]; i++) arc_seg(arc_x[k][i], arc_y[k][i], arc_x[k][i + 1], arc_y[k][i + 1]);
-    arc_n[k] = 0;
-}
-
-static void arcs_erase(void)
-{
-    arc_poly_erase(0);
-    arc_poly_erase(1);
-}
-
-static long arc_sin(int i)                          /* sin(i / 64 vueltas) * 256 (maximo 255) */
-{
-    i &= 63;
-    return i < 32 ? (long)em_sne[i] : -(long)em_sne[i - 32];
-}
-
-static long arc_fdiv(long a, long b)                /* division por defecto (b > 0) */
-{
-    return a >= 0 ? a / b : -((-a + b - 1) / b);
-}
-
-static long arc_comp(int off)                       /* componente de INWK (signo y modulo) de -24576 a 24576 */
-{
-    long v = ((long)(inwk[off + 1] & 0x7F) << 8) | inwk[off];
-    return (inwk[off + 1] & 0x80) ? -v : v;
-}
-
-static int arc_atan(long a, long b)                 /* angulo (1/64 de vuelta) del vector (a, b) = ARCTAN + los cuadrantes de PLS4 */
-{
-    static const u8 tab[33] = { 0,0,1,1,1,2,2,2,2,3,3,3,4,4,4,4,5,5,5,5,6,6,6,6,7,7,7,7,7,7,8,8,8 };
-    long ax = a < 0 ? -a : a, ay = b < 0 ? -b : b;
-    int t;
-    if (ax == 0 && ay == 0) return 0;
-    if (ay <= ax) t = tab[(ay * 32 + ax / 2) / ax];
-    else t = 16 - tab[(ax * 32 + ay / 2) / ay];
-    if (a >= 0) return b >= 0 ? t : (64 - t) & 63;
-    return b >= 0 ? 32 - t : 32 + t;
-}
-
-/* Poligonal k de la figura (centro cx, cy; vectores en 1/16 de punto: ux, uy, wx, wy), de t0 con n segmentos de paso stp. Solo CALCULA los
-   puntos nuevos (arc_nx/arc_ny); arc_commit los dibuja. Asi la matematica va antes de cambiar la elipse y entre el cambio del planeta y el de
-   sus meridianos solo queda el dibujo de lineas */
-static int arc_nx[2][ARC_PTS], arc_ny[2][ARC_PTS], arc_pn[2];
-static void arc_poly(int k, int cx, int cy, long ux, long uy, long wx, long wy, int t0, int n, int stp)
-{
-    int i;
-    for (i = 0; i <= n; i++) {
-        long s = arc_sin(t0 + i * stp), c = arc_sin(t0 + i * stp + 16);
-        arc_nx[k][i] = cx + (int)arc_fdiv(ux * c + wx * s + 2048, 4096);
-        arc_ny[k][i] = cy - (int)arc_fdiv(uy * c + wy * s + 2048, 4096);
-    }
-    arc_pn[k] = n + 1;
-}
-
-static void arc_commit_poly(int k)
-{
-    int n = arc_pn[k] - 1, i, same;
-    if (n < 0) { arc_poly_erase(k); return; }
-    same = (arc_n[k] == n + 1);
-    if (!same) arc_poly_erase(k);
-    for (i = 0; i < n; i++) {
-        if (same && arc_nx[k][i] == arc_x[k][i] && arc_ny[k][i] == arc_y[k][i] && arc_nx[k][i + 1] == arc_x[k][i + 1] && arc_ny[k][i + 1] == arc_y[k][i + 1]) continue;
-        if (same) arc_seg(arc_x[k][i], arc_y[k][i], arc_x[k][i + 1], arc_y[k][i + 1]);     /* borra el viejo */
-        arc_seg(arc_nx[k][i], arc_ny[k][i], arc_nx[k][i + 1], arc_ny[k][i + 1]);            /* y dibuja el nuevo */
-    }
-    for (i = 0; i <= n; i++) { arc_x[k][i] = arc_nx[k][i]; arc_y[k][i] = arc_ny[k][i]; }
-    arc_n[k] = n + 1;
-}
-
-static void arc_commit(void)
-{
-    if ((arc_n[0] | arc_n[1]) && arc_col != sun_col) arcs_erase();
-    arc_col = sun_col;
-    arc_commit_poly(0);
-    arc_commit_poly(1);
-}
-
-/* Calcula las figuras para el circulo del planeta (centro cx, cy en pantalla; radio rx, ry); type = 128 meridianos, 130 crater */
-static void planet_arcs_prepare(u8 type, int cx, int cy, int rx, int ry)
-{
-    int stp = rx >= 64 ? 2 : (rx >= 32 ? 4 : 8);
-    long k = rx, kv = ry;
-    long nx, ny, rxv, ryv, sx, sy;
-    int t0;
-    arc_pn[0] = arc_pn[1] = 0;
-    if (zK[1] != 0) return;
-    if (type == 128) {
-        if (rx < 6) return;
-        nx = arc_comp(9) * k / 1536; ny = arc_comp(11) * kv / 1536;                 /* nosev */
-        rxv = arc_comp(15) * k / 1536; ryv = arc_comp(17) * kv / 1536;              /* roofv */
-        sx = arc_comp(21) * k / 1536; sy = arc_comp(23) * kv / 1536;                /* sidev */
-        t0 = (arc_atan(arc_comp(13), arc_comp(19)) - 16) & 63;                       /* z de nosev cos t + roofv sin t >= 0 */
-        arc_poly(0, cx, cy, nx, ny, rxv, ryv, t0, 32 / stp, stp);
-        t0 = (arc_atan(arc_comp(13), arc_comp(25)) - 16) & 63;
-        arc_poly(1, cx, cy, nx, ny, sx, sy, t0, 32 / stp, stp);
-    } else {
-        if (inwk[20] & 0x80) return;                                                /* crater en la cara oculta */
-        cx += (int)(arc_comp(15) * k * 222 / 6291456L);
-        cy -= (int)(arc_comp(17) * kv * 222 / 6291456L);
-        nx = arc_comp(9) * k / 3072; ny = arc_comp(11) * kv / 3072;                 /* nosev / 2 */
-        sx = arc_comp(21) * k / 3072; sy = arc_comp(23) * kv / 3072;                /* sidev / 2 */
-        arc_poly(0, cx, cy, nx, ny, sx, sy, 0, 64 / stp, stp);
-    }
-}
-
-static void ell_erase(void)
-{
-    arcs_erase();
-    if (!ell_valid) return;
-    gfx_ell_update(ell_cx, ell_cy, ell_ry, ELL_T(ell_cur), 0, 0, -1, ELL_T(ell_cur), ell_col, NAT_BOT);
-    ell_valid = 0;
-}
-
-/* PL9 de la vista nativa: cambia la elipse vieja por la nueva FILA A FILA (gfx_ell_update; ql_ellrows.asm en el QL): en cada linea se
-   borra lo viejo y se dibuja lo nuevo seguidos, asi el planeta no desaparece mientras se redibuja (antes se borraba toda la elipse y
-   luego se dibujaba toda: parpadeo). La tabla de tramos solo se recalcula si cambia el radio. Salvo que no hayan cambiado ni el
-   centro ni el radio ni el color (volar recto con el planeta lejos: nada que hacer). Si queda fuera de la vista (CHKON) solo borra. */
+/* PL9 de la vista nativa: el contorno (elipse de 32 lados) y los meridianos o el crater se cambian segmento a segmento (borrar el viejo y
+   dibujar el nuevo seguidos; los que no cambian no se tocan), asi el planeta no desaparece mientras se redibuja. Antes el contorno se
+   cambiaba fila a fila con una tabla de tramos (gfx_ell_update), mucho mas lento cuando el planeta se mueve: ver docs/PLANETA.md.
+   Si queda fuera de la vista (CHKON) solo borra. */
 void circle_update(void)
 {
-    int cx, cy, rx, ry, nxt;
+    int cx, cy, rx, ry;
+    PROF_MARK(1);
     view_virtual_begin();
-    if (sun_chkon()) { ell_erase(); view_virtual_end(); return; }       /* CHKON: fuera de la vista */
+    if (sun_chkon()) { ell_erase(); view_virtual_end(); PROF_MARK(3); return; }   /* CHKON: fuera de la vista */
     ell_params(&cx, &cy, &rx, &ry);
-    if (ell_valid && cx == ell_cx && cy == ell_cy && rx == ell_rx && ry == ell_ry && sun_col == ell_col) { planet_arcs_prepare(ztype, cx, cy, rx, ry); arc_commit(); view_virtual_end(); return; }
-    if (ell_valid && sun_col != ell_col) ell_erase();                   /* otro color: no se puede cambiar fila a fila con una sola mascara */
-    if (ell_valid && rx == ell_rx && ry == ell_ry) nxt = ell_cur;       /* mismo radio: la misma tabla */
-    else {
-        nxt = 1 - ell_cur;
-        gfx_ell_spans(rx, ry, ELL_T(nxt));
-    }
-    planet_arcs_prepare(ztype, cx, cy, rx, ry);                          /* la matematica de los meridianos antes de tocar la pantalla */
-    gfx_ell_update(ell_cx, ell_cy, ell_valid ? ell_ry : -1, ELL_T(ell_cur), cx, cy, ry, ELL_T(nxt), sun_col, NAT_BOT);
-    ell_cx = cx; ell_cy = cy; ell_rx = rx; ell_ry = ry; ell_col = sun_col; ell_cur = nxt;
-    ell_valid = 1;
-    arc_commit();                                                        /* y su dibujo justo despues del planeta */
+    arcs_prep(ztype, cx, cy, rx, ry);           /* la matematica antes de tocar la pantalla */
+    PROF_MARK(2);
+    arcs_commit(sun_col);
+    PROF_MARK(3);
     view_virtual_end();
 }
 
 static u8 ell_planet(void)
 {
     circle_update();
-    return ell_valid ? 0 : 1;
+    return arcs_drawn() ? 0 : 1;
 }
 
 /* Anillo del tunel: en el despegue (STP = 8) un rectangulo con la proporcion de la ventana de dibujo (256 x 160: semialto = 5/8 del
@@ -861,8 +696,7 @@ void sun_set_sunx(u8 lo, u8 hi) { sunx[0] = lo; sunx[1] = hi; }
 /* Tras borrar el area de vista: ni el sol ni el circulo del planeta figuran como dibujados */
 void sun_forget(void)
 {
-    arc_n[0] = arc_n[1] = 0;                     /* ni sus meridianos o crater */
-    ell_valid = 0;                               /* la elipse del planeta (vista nativa) tampoco figura como dibujada */
+    arcs_forget();                               /* ni el contorno del planeta, sus meridianos o el crater (vista nativa) */
     sn_clear();                                  /* ni los tramos del sol */
     sun_flflls();
     circ_lsp = 1;

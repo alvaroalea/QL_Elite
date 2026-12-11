@@ -4,7 +4,8 @@
    (dibuja directo en $20000 y lee el teclado con KEYROW), pero el IPC sigue metiendo cada pulsacion en la
    cola de teclado de esa ventana, que es la que tiene el foco. Si nadie la lee, al salir SuperBASIC recibe
    todas las teclas. Por eso: (1) la ventana se redefine a pantalla completa, negra y sin cursor,
-   (2) la cola se vacia al arrancar, en cada plat_present() y al salir (atexit). */
+   (2) la cola se vacia al arrancar y al salir (atexit), y durante el juego la lee key_scan (plat_getc): de ahi salen
+   las teclas de pulsacion; KEYROW solo se usa para las que se mantienen (cursores, espacio, F y G). */
 #include "platform.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,6 +17,7 @@ u8 *screen = (u8 *)0x20000L;               /* pantalla 1 del QL estandar */
 /* ql_ipc.asm: trap #3 generico; devuelve D0 (0 = ok, negativo = error QDOS) */
 extern long ql_trap3(long d0, long d1, long d2, long d3, long a0, long a1);
 extern long ql_trap1(long d0, long d1, long d2, long d3);
+extern long ql_fbyte(long chan);           /* IO.FBYTE sin espera: byte (0..255) o error QDOS */
 
 /* Operaciones de trap #3 usadas */
 #define IO_FBYTE 0x01L                      /* D3 = timeout; D1.B = byte; ERR.NC (-1) si no hay nada */
@@ -43,6 +45,15 @@ void plat_flush_input(void)
     if (con_in < 0L) return;
     for (n = 0; n < FLUSH_MAX; n++)
         if (ql_trap3(IO_FBYTE, 0L, 0L, 0L, con_in, 0L) != 0L) break;
+}
+
+/* Siguiente byte de la cola de teclado de la consola, o -1 si no hay (lo usa key_scan: las teclas de pulsacion las da QDOS) */
+int plat_getc(void)
+{
+    long r;
+    if (con_in < 0L) return -1;
+    r = ql_fbyte(con_in);
+    return (r < 0L) ? -1 : (int)r;
 }
 
 /* Ventana de consola a pantalla completa, negra y sin cursor (tras arrancar y tras cada cambio de modo) */
@@ -186,7 +197,6 @@ void plat_wait_key(void)
     plat_flush_input();
 }
 
-/* Se llama una vez por fotograma desde el bucle: aprovecha para vaciar la cola de teclado. */
 
 unsigned long plat_ticks(void) { return tick_up ? (unsigned long)ql_ticks() : 0UL; }
 
@@ -194,7 +204,6 @@ unsigned long plat_ticks(void) { return tick_up ? (unsigned long)ql_ticks() : 0U
    ya ha durado un cuadro o mas (un QL normal: 5-10 fps) no espera nada; solo frena a un QL rapido (Super Gold Card o similar) */
 void plat_present(void)
 {
-    plat_flush_input();
     if (tick_up) {
         while (ql_ticks() == last_tick) { }
         last_tick = ql_ticks();

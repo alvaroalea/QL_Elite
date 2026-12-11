@@ -73,10 +73,15 @@ static void sight_cross(void)
    (loin_draw: ensamblador en el QL) */
 static void sight_x(u8 col)
 {
-    int cx = 128, cy = view_cy, sx, sy;
+    int cx = 128, cy = view_cy, sx, sy, in = 10, iny = 6;
+    if (gfx_m4) {                                  /* modo 4 (negro, rojo, verde, blanco): azul -> blanco, cian -> rojo, verde;
+                                                      amarillo -> verde con los palos alargados hasta 4 puntos del centro */
+        if (col == C_CYAN) col = C_RED;
+        else if (col == C_YELLOW) { col = C_GREEN; in = 4; iny = 2; }
+    }
     for (sx = -1; sx <= 1; sx += 2)
         for (sy = -1; sy <= 1; sy += 2)
-            loin_draw((u8)(cx + 10 * sx), (u8)(cy + 6 * sy), (u8)(cx + 20 * sx), (u8)(cy + 12 * sy), col);
+            loin_draw((u8)(cx + in * sx), (u8)(cy + iny * sy), (u8)(cx + 20 * sx), (u8)(cy + 12 * sy), col);
 }
 
 static void sight_draw(u8 shape, u8 col)
@@ -90,17 +95,57 @@ static void sight_draw(u8 shape, u8 col)
     chart_xf_set(m);
 }
 
-/* Propio: alineados para atracar = las condiciones de ISDK (damage.c) con la estacion de la ranura 1: no hostil, su morro hacia
-   nosotros (nosev_z alto >= 214, < ~26 grados), delante de nosotros en el cono de ~22 grados (z del vector unitario hacia ella
-   >= 89; lo calcula COMPAS en dash_comz) y la ranura casi horizontal (|roofv_x alto| >= 80) */
-static int station_aligned(void)
+/* Propio: guia de atraque en el aspa (vista delantera; solo con la estacion cerca). Los colores son acumulativos:
+     azul     normal;
+     cian     estamos en la prolongacion del eje de la ranura: el vector hacia la estacion (XX15 de COMPAS, 96 = 1) y su morro
+              (nosev, hacia fuera de la ranura) forman menos de ~22 grados con sentidos opuestos (nosev . XX15 <= -89 * 96). Parando,
+              apuntando al centro y acelerando se entra con el angulo de llegada de ISDK (nosev_z >= 86, < 26 grados);
+     verde    ademas, volando recto llegamos a la boca: la estacion esta delante, nosev_z alto >= 214 como en ISDK y su centro a
+              menos de 24 unidades de nuestro eje z en x y en y (el choque es con |x|, |y|, |z| < 128; con la entrada en z >= 88 a
+              velocidad 40, z del vector unitario >= 89: el cono de 22 grados de ISDK);
+     amarillo ademas, la ranura esta horizontal (|roofv_x alto| >= 84, ISDK pide 80) y no gira respecto a nosotros: nuestro alabeo
+              compensa el de la estacion (1/16 rad por fotograma, ALP1 = 16), medido como el cambio de roofv (x, y) entre dos
+              fotogramas (<= 160 en 1/256 de unidad, ~1,5/256 rad). Asi la ranura llega horizontal y el atraque no hace dano.
+   Coste: unas sumas y tres productos 8 x 8 por fotograma. La medida del giro solo se toma en chart_sight_update (una por fotograma). */
+#define DOCK_AXIS   (89 * 96)                   /* coseno minimo con el eje de la ranura (96 * 96 = 1) */
+#define DOCK_LAT    24                          /* desviacion lateral maxima del centro respecto a nuestro eje */
+#define DOCK_ROOF   84                          /* |roofv_x alto| minimo: ranura horizontal (ISDK: 80) */
+#define DOCK_SPIN   160L                        /* |d roofv_x| + |d roofv_y| maximo por fotograma */
+
+static long roof_px, roof_py;                   /* roofv (x, y) del fotograma anterior */
+static u8 roof_ok = 0, roll_sync = 0;           /* roof_px/py validos; giro sincronizado en el ultimo fotograma */
+
+static long sm16(const u8 *v) { long m = ((long)(v[1] & 0x7F) << 8) | v[0]; return (v[1] & 0x80) ? -m : m; }
+static int smdot(u8 a, u8 b)                    /* producto de dos bytes signo-magnitud */
+{
+    int p = (int)EM_MUL8(a & 0x7F, b & 0x7F);
+    return ((a ^ b) & 0x80) ? -p : p;
+}
+
+static void roll_sample(void)                   /* una vez por fotograma: cambio de la orientacion de la ranura */
 {
     const u8 *st = state_slot(1);
-    if (st[I_NEWB] & 0x04) return 0;
-    if (st[14] < 214) return 0;
-    if ((dash_comz & 0x80) || dash_comz < 89) return 0;
-    if ((st[16] & 0x7F) < 80) return 0;
-    return 1;
+    long rx, ry, dx, dy;
+    if (!sspr) { roof_ok = 0; roll_sync = 0; return; }
+    rx = sm16(st + 15); ry = sm16(st + 17);
+    dx = rx - roof_px; dy = ry - roof_py;
+    if (dx < 0) dx = -dx;
+    if (dy < 0) dy = -dy;
+    roll_sync = (u8)(roof_ok && dx + dy <= DOCK_SPIN);
+    roof_px = rx; roof_py = ry; roof_ok = 1;
+}
+
+static u8 dock_guide(void)
+{
+    const u8 *st = state_slot(1);
+    int dot;
+    if (st[I_NEWB] & 0x04) return C_BLUE;                          /* hostil: no deja entrar */
+    dot = smdot(st[10], dash_comvx) + smdot(st[12], dash_comvy) + smdot(st[14], dash_comz);
+    if (dot > -DOCK_AXIS) return C_BLUE;
+    if (st[14] < 214 || (st[8] & 0x80)) return C_CYAN;                         /* de espaldas o detras */
+    if ((st[2] & 0x7F) | st[1] | (st[5] & 0x7F) | st[4] || st[0] >= DOCK_LAT || st[3] >= DOCK_LAT) return C_CYAN;   /* fuera de la boca */
+    if ((st[16] & 0x7F) < DOCK_ROOF || !roll_sync) return C_GREEN;
+    return C_YELLOW;
 }
 
 static u8 sight_want(u8 view, u8 *col)
@@ -111,7 +156,7 @@ static u8 sight_want(u8 view, u8 *col)
     else if (l == LASER_BEAM) *col = C_RED;
     else *col = C_WHITE;
     if (!(view_native && sspr)) return 1;
-    if (station_aligned()) *col = C_GREEN;         /* solo se calcula con el aspa */
+    *col = (view & 3) ? C_BLUE : dock_guide();      /* aspa: guia de atraque solo en la vista delantera */
     return 2;
 }
 
@@ -126,7 +171,9 @@ void chart_sight_forget(void) { sight_shape = 0; }   /* la vista se ha borrado: 
 
 void chart_sight_update(u8 view)                   /* cada fotograma: si la S cambia, la cruz pasa a aspa o al reves */
 {
-    u8 col = C_WHITE, sh = sight_want(view, &col);
+    u8 col = C_WHITE, sh;
+    roll_sample();
+    sh = sight_want(view, &col);
     if (sh == sight_shape && (sh == 0 || col == sight_col)) return;
     if (sight_shape) sight_draw(sight_shape, sight_col);         /* XOR: borra la que habia */
     sight_shape = sh; sight_col = col;

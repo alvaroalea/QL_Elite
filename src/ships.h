@@ -6,6 +6,7 @@
 #include "platform.h"
 
 #define HEAP_BYTES 256                           /* monton de lineas por nave */
+#define HEAP_SCAN  (HEAP_BYTES - 1)              /* byte propio: color con que esta la nave en el radar (0 = no esta); el monton usa como mucho 1 + 4 * 40 */
 #define SHIPS_EV_STATION 1                       /* ships_step: la estacion se ha perdido de vista (queda el sol) */
 #define SHIPS_EV_DOCK 2                          /* ships_step: hemos entrado por la ranura (DOENTRY) */
 #define SHIPS_EV_DEATH 4                         /* ships_step: choque mortal (DEATH) */

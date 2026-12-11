@@ -34,12 +34,13 @@ extern u8 *screen;                /* buffer de pantalla en formato QL */
 
 void plat_init(void);
 unsigned long plat_ticks(void);    /* cuadros de 50 Hz desde el arranque (QL: tarea de la interrupcion de cuadro; PC: clock) */
-void plat_present(void);          /* una vez por fotograma; en el QL tambien vacia la cola de teclado de la consola */
+void plat_present(void);          /* una vez por fotograma (en el QL espera al siguiente cuadro de 50 Hz si el fotograma fue mas corto) */
 void plat_shutdown(void);         /* idempotente; en el QL se registra con atexit */
-void plat_flush_input(void);
+void plat_flush_input(void);        /* QL: descarta las teclas acumuladas en la cola de la consola */
+int  plat_getc(void);              /* QL: siguiente byte de la cola de teclado de la consola (sin esperar) o -1; PC: siempre -1 */
 void plat_exit(void);             /* QL: termina el programa sin el mensaje "Press a key to exit" del runtime de c68 (MT.FRJOB); PC: no hace nada, main termina con return */
 int  plat_default_dir(int prog, char *buf, int max); /* QL: directorio por defecto de Toolkit II (prog = 0: DATA_USE, 1: PROG_USE) en buf; 1 si hay uno, 0 si no. PC: 0 */
-void plat_wait_key(void);         /* QL: espera una pulsacion (suelta, pulsa, suelta) para poder ver la pantalla antes de volver a QDOS; PC: no hace nada */      /* QL: descarta las teclas acumuladas en la consola (KEYROW no las consume) */
+void plat_wait_key(void);         /* QL: espera una pulsacion (suelta, pulsa, suelta) para poder ver la pantalla antes de volver a QDOS; PC: no hace nada */
 
 /* gfx.c */
 u8   gfx_ccode(u8 c);                      /* color C_* -> codigo interno de pantalla: igual en modo 8; en modo 4 solo hay negro, C_RED, C_GREEN y blanco (todo lo demas es blanco),
@@ -54,6 +55,7 @@ void gfx_copy(u8 *dst, const u8 *src, long n);   /* copia rapida de n bytes (mul
 void gfx_pixel(int x, int y, u8 c);
 void gfx_xor_pixel(int x, int y, u8 c);
 void gfx_yoff_set(int off);                         /* desplazamiento vertical de lo dibujado en XOR (panel del vuelo: +24) */
+int  gfx_yoff_get(void);                            /* el desplazamiento actual (polvo estelar) */
 u8   gfx_get(int x, int y);
 void gfx_line(int x0, int y0, int x1, int y1, u8 c, int xor_mode);
 void gfx_hline(int x0, int x1, int y, u8 c);
@@ -71,4 +73,11 @@ void gfx_ell_spans(int rx, int ry, u8 *tab);                  /* tabla de tramos
 void gfx_ellipse_rows(int rx, int ry, u8 *half);          /* semiancho a cada distancia vertical dy = 0..ry del centro de la elipse (el punto mas a la derecha de cada fila de su contorno) */
 void gfx_frame_xor(int cx, int cy, int hw, int hh, u8 c, int clx0, int cly0, int clx1, int cly1);   /* contorno de rectangulo en XOR (cada punto una vez), recortado */
 void gfx_ellipse_xor(int cx, int cy, int rx, int ry, u8 c, int clx0, int cly0, int clx1, int cly1);   /* contorno de elipse en XOR (punto medio, solo enteros), recortado al rectangulo; cada punto una sola vez */
+/* Marcas para el perfilador de sQLux (make ... PROF_MARKS=1): escribir en la ROM (direccion 4) no hace nada en un QL real; sQLux
+   apunta el valor y el ciclo (profile_dump, "marks"). Ver docs/OPTIMIZAR.md */
+#ifdef PROF_MARKS
+#define PROF_MARK(v) (*(volatile unsigned char *)4L = (unsigned char)(v))
+#else
+#define PROF_MARK(v) ((void)0)
+#endif
 #endif

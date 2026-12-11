@@ -110,6 +110,23 @@ vuelve al sistema actual.
 Los cursores y el espacio equivalen al joystick CTL1. En un emulador, `Mayúsculas + ESC` es la salida de emergencia. El teclado se lee
 por fila (`KEYROW`), por lo que tres teclas pulsadas en un rectángulo de la matriz pueden dar una fantasma.
 
+## Radar
+
+Cada objeto se dibuja como una cabeza con un palo vertical hasta el plano del radar (el palo es más largo cuanto más por encima o
+por debajo de nosotros está). La forma de la cabeza depende del tipo y el color, del tipo y, en las naves, de su estado. En modo 4
+cada punto ocupa 2 puntos físicos, así que las formas salen el doble de anchas (la X, de 6 × 3).
+
+| Tipos | Objetos | Cabeza | Modo 8 | Modo 4 |
+|---|---|---|---|---|
+| 1 | Misil | X de 3 × 3 | rojo | rojo |
+| 2, 32 | Estación (Coriolis, Dodo) | rombo de 3 × 3 | amarillo | verde |
+| 3–8, 15 | Cápsula, placa, contenedor, roca, asteroide, fragmento, ermitaño | raya de 3 × 1 | blanco | blanco |
+| 29–30 | Thargoide, Thargon | cuadrado de 3 × 3 | verde | rojo |
+| 9–14, 16–28, 31 | Resto de naves (Shuttle … Moray, Constrictor) | cuadrado de 3 × 3 | magenta si es enemiga, cian si tiene rumbo propio, blanco si no | rojo si es enemiga, verde si tiene rumbo propio, blanco si no |
+
+El color de las naves cambia en cuanto se vuelven hostiles: por ejemplo, un mercader al que se dispara o la policía cuando se la
+provoca. El planeta y el sol no salen en el radar.
+
 ## Datos del juego (`data/`)
 
 - `elite_dash`: fondo del panel de instrumentos (256 × 56 en modo 8; en el vuelo se convierte a modo 4: rojo y verde se conservan, el resto sale blanco). Se puede editar en el PC: `make dash_png` lo exporta a

@@ -1,3 +1,4 @@
+#include <string.h>
 #include "ships.h"
 #include "move.h"
 #include "space.h"
@@ -39,8 +40,8 @@ void ship_zinf(void)
     inwk[14] = (u8)(96 | 0x80);
 }
 
-static void put_slot(int n) { u8 *p = state_slot(n); int i; for (i = 0; i < NI; i++) p[i] = inwk[i]; }
-static void get_slot(int n) { u8 *p = state_slot(n); int i; for (i = 0; i < NI; i++) inwk[i] = p[i]; }
+static void put_slot(int n) { memcpy(state_slot(n), inwk, NI); }   /* memcpy: el bucle con indice int costaba ~4 % del fotograma */
+static void get_slot(int n) { memcpy(inwk, state_slot(n), NI); }
 
 /* Monton de lineas del original (SLSP): baja desde LS% = $0B5F y cada nave (salvo la estacion y los planetas) toma el
    byte 5 de su plano; la direccion de su monton va en los bytes 33 y 34 de su bloque. NWSHP falla si el monton nuevo
@@ -76,6 +77,7 @@ int ship_new(u8 type)
     frin[n] = type;
     put_slot(n);
     heaps[n][0] = 0;
+    heaps[n][HEAP_SCAN] = 0;
     return n;
 }
 

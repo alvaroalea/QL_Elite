@@ -1,3 +1,4 @@
+#include <string.h>
 #include "space.h"
 #include "state.h"
 #include "emath.h"
@@ -6,6 +7,7 @@
 #include "game.h"
 #include "shipdata.h"
 #include "ships.h"
+#include "ship3d.h"
 #include "combat.h"
 #include "damage.h"
 #include "stars.h"
@@ -157,20 +159,76 @@ u8 space_scacol(u8 type)
     return 0;
 }
 
-static u8 scan_ql(char k)
+/* Color propio del radar (no es el del original): estacion amarilla, misiles rojos, Thargoides y Thargons verdes, restos y
+   rocas blancos y, en las demas naves, magenta si son enemigas (NEWB: hostil o pirata), cian si tienen IA y blanco si no
+   (sin rumbo). Depende del estado de la nave, que puede cambiar entre el dibujo y el borrado (TACTICS, ANGRY): por eso el
+   color con que se dibujo se guarda en el byte HEAP_SCAN del monton de lineas de la nave (ver space_scan) */
+static u8 scan_color_m8(u8 type);
+
+/* En modo 4 (solo negro, rojo, verde y blanco): verde y magenta pasan a rojo, cian y amarillo a verde; rojo y blanco igual */
+static u8 scan_color(u8 type)
 {
-    switch (k) {
-    case 'B': return C_BLUE;
-    case 'R': return C_RED;
-    case 'C': return C_CYAN;
-    case 'M': return C_MAGENTA;
-    case 'F': return C_WHITE;
+    u8 c = scan_color_m8(type);
+    if (gfx_m4) {
+        if (c == C_GREEN || c == C_MAGENTA) return C_RED;
+        if (c == C_CYAN || c == C_YELLOW) return C_GREEN;
     }
-    return C_BLACK;
+    return c;
 }
 
-/* SCAN: dibuja (XOR) la nave de INWK en el radar si su bit 4 de INWK+31 esta puesto: un punto de 4 de ancho y un palo hasta el
-   plano del radar. Planetas y soles (tipo con bit 7) no salen; tampoco lo que esta a 16384 unidades o mas en algun eje. */
+static u8 scan_color_m8(u8 type)
+{
+    switch (type) {
+    case SHIPT_CORIOLIS: case SHIPT_DODO: return C_YELLOW;
+    case SHIPT_MISSILE: return C_RED;
+    case SHIPT_THARGOID: case SHIPT_THARGON: return C_GREEN;
+    case SHIPT_ESCAPE_POD: case SHIPT_PLATE: case SHIPT_CANISTER: case SHIPT_BOULDER:
+    case SHIPT_ASTEROID: case SHIPT_SPLINTER: case SHIPT_ROCK_HERMIT: return C_WHITE;
+    }
+    if (type == 0 || type > SHIPT_DODO) return C_BLACK;
+    if (inwk[I_NEWB] & 0x0C) return C_MAGENTA;           /* bit 2 hostil, bit 3 pirata */
+    if (inwk[I_AI] & 0x80) return C_CYAN;                /* dirigida (con IA) y no enemiga */
+    return C_WHITE;                                       /* sin IA: sin rumbo */
+}
+
+/* Cabeza y palo del radar (propios; el original pone un CPIX de 2 puntos en X1 - 2 y un VLOIN de 2 de ancho). La cabeza va
+   centrada en (x, y) sobre la columna del palo; en modo 4 cada punto del juego son 2 fisicos (la X sale de 6 x 3):
+   misil: X de 3 x 3; estacion: rombo de 3 x 3 (4 puntos, hueco en el centro); naves: cuadrado lleno de 3 x 3;
+   objetos inanimados (capsulas, placas, contenedores, rocas, asteroides, fragmentos, ermitano): raya de 3 x 1.
+   El palo (1 punto de ancho, columna en ensamblador) va de la base y2 hasta la fila contigua a la cabeza, sin pisarla (XOR) */
+static void scan_head(u8 type, u8 xu, u8 yu, u8 y2u, u8 col)
+{
+    int x = xu, y = yu, y2 = y2u, h = 1;
+    switch (type) {
+    case SHIPT_MISSILE:
+        gfx_xor_pixel(x - 1, y - 1, col); gfx_xor_pixel(x + 1, y - 1, col);
+        gfx_xor_pixel(x, y, col);
+        gfx_xor_pixel(x - 1, y + 1, col); gfx_xor_pixel(x + 1, y + 1, col);
+        break;
+    case SHIPT_CORIOLIS: case SHIPT_DODO:
+        gfx_xor_pixel(x, y - 1, col);
+        gfx_xor_pixel(x - 1, y, col); gfx_xor_pixel(x + 1, y, col);
+        gfx_xor_pixel(x, y + 1, col);
+        break;
+    case SHIPT_ESCAPE_POD: case SHIPT_PLATE: case SHIPT_CANISTER: case SHIPT_BOULDER:
+    case SHIPT_ASTEROID: case SHIPT_SPLINTER: case SHIPT_ROCK_HERMIT:
+        gfx_hline_xor(x - 1, x + 1, y, col);
+        h = 0;
+        break;
+    default:
+        gfx_hline_xor(x - 1, x + 1, y - 1, col);
+        gfx_hline_xor(x - 1, x + 1, y, col);
+        gfx_hline_xor(x - 1, x + 1, y + 1, col);
+        break;
+    }
+    if (y2 > y + h) gfx_vline_xor(x, y + h + 1, y2, col);
+    else if (y2 < y - h) gfx_vline_xor(x, y2, y - h - 1, col);
+}
+
+/* SCAN: dibuja (XOR) la nave de INWK en el radar si su bit 4 de INWK+31 esta puesto: una cabeza (scan_head) y un palo hasta el
+   plano del radar. Planetas y soles (tipo con bit 7) no salen; tampoco lo que esta a 16384 unidades o mas en algun eje.
+   Como el bit 4 esta puesto tanto al dibujar como al borrar, el byte HEAP_SCAN del monton (zxx19) dice cual de las dos es:
+   0 = no esta en pantalla (se dibuja y se guarda el color), otro valor = el color con que esta (se borra con el y se pone a 0) */
 void (*space_scan_hook)(u8 type) = 0;
 
 void space_scan(u8 type)
@@ -181,9 +239,13 @@ void space_scan(u8 type)
     if (!(inwk[31] & 0x10)) return;
     if (type & 0x80) return;
     if (type >= sizeof scacol - 1) return;
-    col = scan_ql(scacol[type]);
-    if (col == C_BLACK) return;
-    if ((inwk[1] | inwk[4] | inwk[7]) & 0xC0) return;
+    if ((inwk[1] | inwk[4] | inwk[7]) & 0xC0) { if (zxx19) zxx19[HEAP_SCAN] = 0; return; }
+    if (zxx19 && zxx19[HEAP_SCAN]) { col = zxx19[HEAP_SCAN]; zxx19[HEAP_SCAN] = 0; }     /* borrar con el color del dibujo */
+    else {
+        col = scan_color(type);
+        if (col == C_BLACK) return;
+        if (zxx19) zxx19[HEAP_SCAN] = col;
+    }
     a = inwk[1];
     if (inwk[2] & 0x80) a = (u8)((a ^ 0xFF) + 1);            /* x negativo: EOR #$FF; ADC #1; CLC */
     s = (unsigned)a + 125;                                    /* SC2: ADC #125 */
@@ -202,19 +264,19 @@ void space_scan(u8 type)
     if (a >= 191) a = 190;                                    /* CMP #191; BCC ...; LDA #190 */
     if (dash_trace) { dash_trace('c', (u8)(x1 - 2), a, 0, space_scacol(type)); dash_trace('v', x1, a, y2, space_scacol(type)); }
     gfx_yoff_set(view_native ? DASH_Y0 - 136 : 0);            /* el radar esta en el panel */
-    gfx_cpix((int)x1 - 2, a, col);                            /* cabeza (CPIX con X = X1 - 2) */
-    gfx_vline_xor((int)x1, a, y2, col);                       /* palo: propio, 1 punto de ancho (VLOIN del original: 2) con la columna en ensamblador */
+    scan_head(type, x1, a, y2, col);
     gfx_yoff_set(0);
 }
 
-static void load_slot(int n) { u8 *p = state_slot(n); int i; for (i = 0; i < NI; i++) inwk[i] = p[i]; }
-static void store_slot(int n) { u8 *p = state_slot(n); int i; for (i = 0; i < NI; i++) p[i] = inwk[i]; }
+static void load_slot(int n) { memcpy(inwk, state_slot(n), NI); }
+static void store_slot(int n) { memcpy(state_slot(n), inwk, NI); }
 
 /* Tras repintar el panel el radar esta vacio: ninguna nave figura como dibujada */
 void space_scanner_reset(void)
 {
     int n;
     for (n = 0; n <= NOSH; n++) state_slot(n)[I_STATE] = (u8)(state_slot(n)[I_STATE] & 0xEF);
+    for (n = 0; n < NOSH; n++) ships_heap(n)[HEAP_SCAN] = 0;
 }
 
 /* Planeta (ranura 0) y estacion (ranura 1) respecto a la nave al despegar (ships.c: SOLAR y NWSPS); reinicia los giros y la velocidad */
@@ -241,13 +303,16 @@ u8 space_bad(void) { return (u8)((u8)((u8)(qq20[3] + qq20[6]) << 1) + qq20[10] +
 void space_scanner_clear(void)
 {
     int n;
+    u8 *h = zxx19;
     for (n = 0; n < NOSH; n++) {
         if (frin[n] == 0) continue;
         load_slot(n);
+        zxx19 = ships_heap(n);
         space_scan(frin[n]);
         inwk[I_STATE] = (u8)(inwk[I_STATE] & 0xEF);
         store_slot(n);
     }
+    zxx19 = h;
 }
 
 /* Un contacto de prueba (ships.c): una nave de verdad, con su plano, orientacion, velocidad y giros */

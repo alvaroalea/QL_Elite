@@ -45,13 +45,13 @@ MAS4 sm_mas4 verificada make test_geom (codigo original en el emulador)
 TAS1 sm_tas1 verificada make test_geom (codigo original en el emulador)
 VCSUB sm_vcsub verificada make test_geom (codigo original en el emulador)
 VCSU1 sm_vcsu1 verificada VCSUB con V = K% + NI: make test_geom (VCSUB)
-TAS2 sm_tas2 verificada make test_geom (codigo original en el emulador)
+TAS2 sm_tas2 verificada make test_geom (codigo original en el emulador); la brujula usa sim_tas2 (exacto); TACTICS y DOCKIT siguen con esta (el original se queda corto: TIS2 pierde el acarreo, docs/SIMULACION.md)
 TAS3 sm_tas3 verificada make test_geom (codigo original en el emulador)
 TAS4 sm_tas4 verificada make test_geom (codigo original en el emulador)
 TAS6 sm_tas6 verificada make test_geom (codigo original en el emulador)
 NORM sm_norm verificada make test_geom (codigo original en el emulador)
 TIS3 sm_tis3 verificada make test_geom (codigo original en el emulador)
-TIDY sm_tidy verificada make test_geom (codigo original en el emulador)
+TIDY sm_tidy verificada make test_geom (codigo original en el emulador); en el juego: version propia con Gram-Schmidt (sim_tidy / ql_sim_tidy, docs/SIMULACION.md)
 SPS1 sm_sps1 verificada make test_geom (codigo original en el emulador)
 SPS2 sm_sps2 verificada make test_geom (codigo original en el emulador)
 SPS3 sm_sps3 verificada make test_geom (codigo original en el emulador)
@@ -86,7 +86,7 @@ EDGES edges verificada make test_planet (secuencias de PLANET contra el 6502)
 FLFLLS sun_flflls verificada make test_planet (secuencias de PLANET contra el 6502)
 WPLS sun_wpls verificada make test_planet (secuencias de PLANET contra el 6502)
 HLOIN2 hloin2 verificada make test_planet (secuencias de PLANET contra el 6502)
-CIRCLE circle_draw verificada make test_planet (secuencias de PLANET contra el 6502)
+CIRCLE circle_draw verificada make test_planet (secuencias de PLANET contra el 6502); en la vista nativa de vuelo el planeta es propio: contorno, meridianos y crater como poligonales (arcs.c / ql_arcs.asm, docs/PLANETA.md)
 CIRCLE2 circle2_draw verificada make test_planet (secuencias de PLANET contra el 6502)
 BLINE bline verificada make test_planet (secuencias de PLANET contra el 6502)
 WPLS2 circle_wpls2 verificada make test_planet; depende de que LOIN deje SWAP como el original (loin() de sun.c)
@@ -138,7 +138,7 @@ DOT dot verificada make test_dash (2.000 casos por rutina con Maths real; HLOIN,
 cntr space_cntr verificada amortiguacion con DAMP y el ordenador de atraque (auto = dock_auto); make test_dash (2.000 casos por rutina con Maths real; HLOIN, VLOIN, PIXEL y CPIX registran sus argumentos). Encontro que cntr no miraba auto
 BUMP2 space_bump2 verificada make test_dash (2.000 casos por rutina con Maths real; HLOIN, VLOIN, PIXEL y CPIX registran sus argumentos)
 REDU2 space_redu2 verificada make test_dash (2.000 casos por rutina con Maths real; HLOIN, VLOIN, PIXEL y CPIX registran sus argumentos)
-MV40 mv40,mv40_pre,mv45 verificada make test_move (3.000 casos con Maths, TIDY y FMLTU/MLTU2 reales; SCAN y TACTICS registran) (MV40 hasta MV45 y MV45 por separado); K2 byte 0 vale 0 como en el original (nadie lo escribe)
+MV40 mv40,mv40_pre,mv45 verificada make test_move (3.000 casos con Maths, TIDY y FMLTU/MLTU2 reales; SCAN y TACTICS registran) (MV40 hasta MV45 y MV45 por separado); K2 byte 0 vale 0 como en el original (nadie lo escribe); en el juego: version propia (sim_move / ql_sim_move, docs/SIMULACION.md)
 MVT1 mvt1 verificada make test_move (3.000 casos con Maths, TIDY y FMLTU/MLTU2 reales; SCAN y TACTICS registran)
 PIXEL gfx_dust verificada make test_lines punto a punto (2 o 3 puntos segun ZZ y dos filas si ZZ < 80; el QL no muestra x >= 256)
 HLOIN gfx_hloin,hloin,lines_hloin verificada make test_lines punto a punto en blanco (pares de puntos de X1 a X2-1); los colores del Apple II son patrones de bits (MASKT): en el QL, color liso; hloin() de sun.c deja X1/X2 como el original (make test_planet)
@@ -147,21 +147,21 @@ ABORT2 abort2 verificada MSAR = 0 (MSBAR vuelve con Y = 0); make test_tactics
 ECMOF ecm_off verificada dentro de MA16..MA66 (make test_tactics)
 ECBLB2 ecm_on verificada a traves de TACTICS (make test_tactics)
 # --- polvo estelar, radar, mira, tunel, misiles y bombillas (2026-10-17), sin verificar
-STARS stars_update verificada make test_stars (las 4 vistas)
-STARS1 stars1 verificada make test_stars (con los acarreos de KILL1: C = 1 tras CMP #120 y C = 0 tras CMP #16)
-STARS6 stars6 verificada make test_stars
-STARS2 stars2 verificada make test_stars (con ST2; KILL2 con C = 0 o 1 segun BCC/BEQ)
-FLIP stars_flip verificada make test_stars
-NWSTARS stars_new verificada a traves de nWq (make test_stars); el original no crea el polvo si QQ11 != 0 (va a WPSHPS): aqui solo se llama en la vista espacial
-nWq stars_new verificada make test_stars (el primer DORND con el acarreo de entrada; cae en WPSHPS, que el port hace aparte)
-PIXEL2 pixel2 verificada make test_stars (con el acarreo con que vuelve PIXEL)
+STARS stars_update,dust_step_c,ql_dust propia polvo propio desde 2026-12-11 (docs/ESTRELLAS.md; make test_starsnew test_dustasm); la transcripcion verificada (make test_stars, las 4 vistas) sigue en stars6502.c, solo para test_stars
+STARS1 stars1 verificada solo stars6502.c, make test_stars (con los acarreos de KILL1: C = 1 tras CMP #120 y C = 0 tras CMP #16)
+STARS6 stars6 verificada solo stars6502.c, make test_stars
+STARS2 stars2 verificada solo stars6502.c, make test_stars (con ST2; KILL2 con C = 0 o 1 segun BCC/BEQ)
+FLIP stars_flip propia el juego usa la version propia (stars.c); la de stars6502.c esta verificada con make test_stars
+NWSTARS stars_new propia version propia en stars.c; la de stars6502.c verificada a traves de nWq (make test_stars); el original no crea el polvo si QQ11 != 0 (va a WPSHPS): aqui solo se llama en la vista espacial
+nWq stars_new propia version propia en stars.c (sin DORND del juego); la de stars6502.c verificada con make test_stars (el primer DORND con el acarreo de entrada; cae en WPSHPS, que el port hace aparte)
+PIXEL2 pixel2 verificada solo stars6502.c, make test_stars (con el acarreo con que vuelve PIXEL)
 CPIX gfx_cpix verificada a traves de VLOIN en make test_lines (2 puntos de ancho en XOR); sin los patrones de color del Apple II
 VLOIN gfx_vloin verificada make test_lines punto a punto (CPIX de Y1 a Y2, ambos incluidos)
 TWOS3 - no-necesaria tabla de bytes de 2 y 3 puntos del modo hires del Apple II; gfx_dust pone los puntos directamente (make test_lines)
 TWOS - no-necesaria tabla de un punto del modo hires del Apple II; loin_draw pone el punto directamente (make test_lines)
 TWOS2 - no-necesaria tabla de dos puntos del modo hires del Apple II (CPIX); gfx_cpix pone los puntos directamente (make test_lines)
-SCAN space_scan verificada CPIX (cabeza) y VLOIN (palo) con scacol y recorte a 146..190; make test_dash (2.000 casos por rutina con Maths real; HLOIN, VLOIN, PIXEL y CPIX registran sus argumentos); la llamada con color 0 no se dibuja en el port
-scacol scacol,space_scacol verificada make test_draw (tabla); CYAN y MAG son WHITE en el Apple II: el QL los muestra en cian y magenta
+SCAN space_scan verificada CPIX (cabeza) y VLOIN (palo) con scacol y recorte a 146..190; make test_dash (2.000 casos por rutina con Maths real; HLOIN, VLOIN, PIXEL y CPIX registran sus argumentos); la llamada con color 0 no se dibuja en el port; colores propios en el QL (scan_color, docs/DECISIONES.md: Colores del radar)
+scacol scacol,space_scacol verificada make test_draw (tabla); CYAN y MAG son WHITE en el Apple II; el QL usa colores propios (scan_color) y scacol solo sirve para las pruebas
 WPSHPS space_scanner_reset no-verificable limpia el radar, los montones de lineas y los puntos del sol: en el port lo hacen clear_view, ships_forget_lines y space_scanner_reset (pantalla y montones propios)
 SIGHT chart_sight verificada make test_draw (con sightcol)
 HFS2 tunnel_draw verificada HFS1/HFL1 contra el 6502 (make test_planet); STP 4 hiperespacio, 8 lanzamiento; el color (blanco) es una eleccion propia
@@ -183,10 +183,10 @@ TT102 ui_nav no-verificable despacho de teclas a pantallas con la disposicion de
 TT66 tt66 verificada make test_screen
 CLYNS clyns verificada make test_screen (DLY, de, XC/YC, DTW2, QQ17; 64 espacios en las vistas de texto o clearrow 15 y 16 en las graficas)
 # --- paso 2 (proyeccion 3D) completado el 2026-10-17: movimiento, explosiones, planeta, naves en vuelo; sin verificar
-MVEIT mveit verificada make test_move (3.000 casos con Maths, TIDY y FMLTU/MLTU2 reales; SCAN y TACTICS registran); encontro que el acarreo de MLTU2 no era el bit bajo del producto: es el ultimo bit que sale de ROR P (siempre 0), ahora MLTU2 esta transcrita literalmente en move.c; TACTICS/SCAN son ganchos (move_tactics_hook, space_scan_hook)
+MVEIT mveit verificada make test_move (3.000 casos con Maths, TIDY y FMLTU/MLTU2 reales; SCAN y TACTICS registran); encontro que el acarreo de MLTU2 no era el bit bajo del producto: es el ultimo bit que sale de ROR P (siempre 0), ahora MLTU2 esta transcrita literalmente en move.c; TACTICS/SCAN son ganchos (move_tactics_hook, space_scan_hook); EN EL JUEGO (SIM_NATIVE) la sustituye la version propia sim_mveit + ql_sim_move (no es transcripcion: docs/SIMULACION.md, make test_sim y test_simasm)
 MV45 mv45 sin-verificar z -= DELTA, giro de los tres vectores (MVS4), contadores de alabeo y cabeceo (MVS5) y radar
-MVS4 mvs4 verificada make test_move (3.000 casos con Maths, TIDY y FMLTU/MLTU2 reales; SCAN y TACTICS registran)
-MVS5 mvs5 verificada make test_move (3.000 casos con Maths, TIDY y FMLTU/MLTU2 reales; SCAN y TACTICS registran)
+MVS4 mvs4 verificada make test_move (3.000 casos con Maths, TIDY y FMLTU/MLTU2 reales; SCAN y TACTICS registran); en el juego: version propia (sim.c rot_vec / ql_sim.asm rotvec, componente completa)
+MVS5 mvs5 verificada make test_move (3.000 casos con Maths, TIDY y FMLTU/MLTU2 reales; SCAN y TACTICS registran); en el juego: version propia (sim.c mvs5n / ql_sim.asm mvs5)
 MVT6 mvt6 verificada make test_move (3.000 casos con Maths, TIDY y FMLTU/MLTU2 reales; SCAN y TACTICS registran)
 PLUT plut verificada ejes de INWK por vista (1.000 casos con PLUT real); make test_flight
 DOEXP doexp verificada make test_draw (CPIX con X, Y y COL; monton, INWK+31 y RAND); el color de las particulas (azul/rojo/fuzzy/otro del Apple II) se muestra como cian/rojo/amarillo/blanco
@@ -237,7 +237,7 @@ Option - no-necesaria variables de configuracion: se sustituyen por variables de
 ZP - no-necesaria la pagina cero se reparte en variables globales de C (state.c, emath.c): lo da el compilador
 XX3 - no-necesaria tabla de coordenadas de pantalla de los vertices: matriz xx3 de ship3d.c
 K% - no-necesaria bloques de las naves: matriz de state.c (state_slot) y un monton de lineas por ranura en ships.c
-WP - no-necesaria montones de la bola, del sol y de las naves y datos del polvo estelar: matrices de C (sun.c, stars.c, ships.c)
+WP - no-necesaria montones de la bola, del sol y de las naves y datos del polvo estelar: matrices de C (sun.c, stars.c/stars6502.c, ships.c)
 newosrdch - no-necesaria rutina OSRDCH personalizada del BBC con procesador Tube; no aplica
 RDKEY key_scan no-verificable lectura del teclado del Apple II; el QL usa KEYROW por IPC
 KYTB keys.c no-verificable tabla de teclas del Apple II; las del QL estan en keys.h
@@ -310,7 +310,7 @@ MESS mess,say no-verificable mensaje en vuelo en la fila 24 del port
 log em_logL,em_alogh verificada tablas de logaritmos y antilogaritmos de emath.c, comprobadas con FMLTU y DVID4
 logL em_logL,em_alogh verificada tablas de logaritmos y antilogaritmos de emath.c, comprobadas con FMLTU y DVID4
 alogh em_logL,em_alogh verificada tablas de logaritmos y antilogaritmos de emath.c, comprobadas con FMLTU y DVID4
-PIX1 pixel2 verificada ADD + PIXEL2 dentro del polvo estelar: make test_stars
+PIX1 pixel2 verificada ADD + PIXEL2 dentro del polvo estelar (solo stars6502.c): make test_stars
 MU5 emath.c verificada entrada de MULT3 con Q AND 127 = 0 (K = A A A A, C = 0), dentro de em_mult3; make test_arith (2.000 casos con A, X, Y, C y la pagina cero al azar y valores limite; divisor 0 no se prueba)
 MU6 emath.c verificada entrada de MULTS con A AND 127 = 0 (P+1 = P = A), dentro de em_mults; make test_emath y make test_arith (2.000 casos con A, X, Y, C y la pagina cero al azar y valores limite; divisor 0 no se prueba)
 MU1 emath.c verificada entrada de MULTU con Q = 0 (P = X, A = X, C = 0), dentro de em_multu; make test_arith (2.000 casos con A, X, Y, C y la pagina cero al azar y valores limite; divisor 0 no se prueba)
@@ -395,7 +395,7 @@ KS3 - no-necesaria puntero SLSP del montón de lineas: ships.c usa un montón fi
 LL129 ll129 verificada dentro de ship3d.c (pendiente de la linea, verificada con el 6502)
 # --- paso 3a: laser y danos (2026-10-17), verificadas contra el 6502 con make test_laser (tools/gen_laser.py)
 LASLI lasli,lasli2 verificada vertice, calor, DENGY y las cuatro lineas (LL30); LASLI2 borra en XOR
-HITCH hitch verificada incluido el borde del area de impacto
+HITCH hitch verificada incluido el borde del area de impacto; en el juego: sim_hitch (misma descripcion, mismo resultado en 20.000 casos)
 ANGRY angry verificada escribe en el bloque K% (INF); la estacion es la ranura 1
 EXNO2 exno2 verificada TALLY con KWL%/KWH% y mensaje 101; el sonido es snd_exno2
 SPIN spin,spin2 verificada la cantidad es tipo AND byte 0 AND 15 (el TYA tapa el numero aleatorio)

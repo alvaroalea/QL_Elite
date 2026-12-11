@@ -1,4 +1,5 @@
 #include "state.h"
+#include "emath.h"
 
 u8  inwk[NI];
 u8  ks[(NOSH + 1) * NI];
@@ -39,7 +40,7 @@ u8  tp, cok, svc;
 
 static void zero(u8 *p, int n) { while (n-- > 0) *p++ = 0; }
 
-u8 *state_slot(int n) { return ks + (long)n * NI; }
+u8 *state_slot(int n) { return ks + EM_MUL8(n, NI); }          /* n <= NOSH: mulu (con long, c68 llama a .Xlmul) */
 
 void state_clear(void)
 {
@@ -61,7 +62,7 @@ void state_clear(void)
 u8  enc_ev;                   /* EV: retraso de las naves extra (encounters.c; ZERO lo pone a 0) */
 
 /* ---- vista de vuelo nativa (160 lineas) ---- */
-u8 dash_comz = 0;                  /* XX15+2 de COMPAS (dash.c): lo lee la mira en aspa (chart.c); aqui para no enlazar dash.c */
+u8 dash_comz = 0, dash_comvx = 0, dash_comvy = 0;                  /* XX15+2 (y XX15, XX15+1) de COMPAS (dash.c): los lee la mira en aspa (chart.c); aqui para no enlazar dash.c */
 int view_native = 0, view_yscale = 0, view_cy = 68, clip_h = 136;
 
 void view_set_native(int on)

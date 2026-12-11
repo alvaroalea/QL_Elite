@@ -110,6 +110,23 @@ returns to the current system.
 The cursors and space act as the CTL1 joystick. In an emulator, `Shift + ESC` is the emergency exit. The keyboard is read
 row by row (`KEYROW`), so three keys pressed forming a rectangle in the matrix can produce a ghost key.
 
+## Scanner
+
+Each object is drawn as a head with a vertical stick down to the scanner plane (the further above or below us it is, the longer
+the stick). The head shape depends on the type, and the colour on the type and, for ships, on their state. In mode 4 every point
+is 2 physical pixels wide, so the shapes come out twice as wide (the X is 6 × 3).
+
+| Types | Objects | Head | Mode 8 | Mode 4 |
+|---|---|---|---|---|
+| 1 | Missile | 3 × 3 X | red | red |
+| 2, 32 | Station (Coriolis, Dodo) | 3 × 3 diamond | yellow | green |
+| 3–8, 15 | Escape pod, alloy plate, cargo canister, boulder, asteroid, splinter, rock hermit | 3 × 1 line | white | white |
+| 29–30 | Thargoid, Thargon | 3 × 3 square | green | red |
+| 9–14, 16–28, 31 | Other ships (Shuttle … Moray, Constrictor) | 3 × 3 square | magenta if hostile, cyan if under its own control, white otherwise | red if hostile, green if under its own control, white otherwise |
+
+A ship's colour changes as soon as it turns hostile: for example, a trader you shoot at, or the police once provoked. The planet
+and the sun are not shown on the scanner.
+
 ## Game data (`data/`)
 
 - `elite_dash`: instrument panel background (256 × 56 in mode 8; in flight it is converted to mode 4: red and green are kept, everything else becomes white). It can be edited on the PC: `make dash_png` exports it to

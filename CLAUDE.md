@@ -9,6 +9,7 @@ La LLM actúa como experta en Sinclair QL, Apple II, C y ensamblador de 6502 y 6
 - `docs/HARDWARE_QL.md` — pantalla modos 4 y 8 (y cuándo se cambia), consola, `KEYROW`, joystick, `BEEP` por IPC, trap #3, disco y unidad del juego, `_envsetup`.
 - `docs/HALLAZGOS.md` — comportamientos y fallos del original que se reproducen (acarreos de `DORND`, `LOIN`, `MT17`, láser, daños, TACTICS...). **Consultar antes de portar o tocar una rutina.**
 - `docs/DECISIONES.md` — rutinas «no necesarias», decisiones de diseño y mejoras propias retiradas (y cómo recuperarlas).
+- `docs/OPTIMIZAR.md` — mediciones de FPS, perfil con sQLux y cambios de rendimiento; `docs/ESTRELLAS.md` — polvo estelar: algoritmo del original y versión propia (C y ensamblador); `docs/PLANETA.md` — dibujo del planeta (contorno, meridianos y cráter como poligonales; `arcs.c`, `ql_arcs.asm`, `ASM_ARCS`), medidas y límite; `docs/SIMULACION.md` — MVEIT, TIDY, TACTICS y HITCH: descripción funcional y versión propia (`sim.c`, `ql_sim.asm`; `SIM_NATIVE`, `ASM_SIM`).
 
 ## 1. Resumen
 
@@ -55,6 +56,8 @@ tmp/            utilidades de terceros compiladas aquí si no están en local
 - `qcc` busca los `#include "..."` en el directorio actual: siempre `-Isrc`.
 - **Fallo del optimizador `-O` de c68:** en `x = (u8)d; cc = (d >= 0);` usa los flags del `move.b` y no los de `d` (naves deformadas, números mal en `dt_bprnt`). **Regla: calcular siempre el signo/acarreo ANTES de guardar el byte** (`cc = (d >= 0); x = (u8)d;`). Una sonda de c68 por cada módulo nuevo.
 - **Sondas c68:** en el PC `unsigned long` es de 64 bits; enmascarar los generadores congruenciales (`& 0xFFFFFFFFUL`) o la sonda sale distinta sin que c68 falle.
+- **Multiplicar con c68:** con `int` de 32 bits, `(unsigned)a * b` y `(long)a * b` son llamadas a `.Xulmul`/`.Xlmul`; para 8 o 16 bits usar `EM_MUL8` (`emath.h`) u operandos `short`/`unsigned short` (sale un `mulu`/`muls`).
+- **Simulación propia** (`SIM_NATIVE`, por defecto en el juego): las pruebas contra el 6502 se compilan sin ella y siguen probando la transcripción; `make test_sim` y `test_simasm` prueban la propia.
 - **IPC del QL:** si se pide al 8049 una respuesta que no manda, el QL se cuelga (`BEEP` = respuesta 1). Ver `docs/HARDWARE_QL.md`.
 
 ### Reglas de oro
