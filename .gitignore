@@ -62,6 +62,8 @@ tests/*.txt
 tests/*.addr
 tests/test_*
 !tests/test_*.c
+tests/dump_universe
+tests/oracle/oracle
 screen.bin
 .vscode/
 
