@@ -171,6 +171,19 @@ class CPU:
                     if size == 2: v = (v | 0xFFFF0000) if v & 0x8000 else v
                     if k == 'd': self.d[i] = v & M32
                     else: self.a[i] = v & M32
+            elif base == 'movem' and re.match(r'^\((a[0-6])\)\+$', args[0].strip()):
+                r = self.reg(re.match(r'^\((a[0-6])\)\+$', args[0].strip()).group(1))  # movem (An)+,lista: carga y An avanza
+                addr = self.a[r]
+                for k, i in self.regs_list(args[1]):
+                    v = self.rd(addr, size); addr += size
+                    if size == 2: v = (v | 0xFFFF0000) if v & 0x8000 else v
+                    if k == 'd': self.d[i] = v & M32
+                    else: self.a[i] = v & M32
+                self.a[r] = addr & M32
+            elif base == 'movem' and re.match(r'^-?\$?[0-9A-Fa-f]*\((a[0-6])\)$', args[1].strip()):
+                addr = self.ea_addr(args[1].strip(), size)              # movem lista,d(An): guarda (An no cambia)
+                for k, i in self.regs_list(args[0]):
+                    self.wr(addr, size, self.d[i] if k == 'd' else self.a[i]); addr += size
             elif base == 'movem':
                 if args[1].replace(' ', '') == '-(sp)':
                     for k, i in reversed(self.regs_list(args[0])):

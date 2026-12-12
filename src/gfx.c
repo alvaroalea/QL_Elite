@@ -1,27 +1,12 @@
 #include "platform.h"
 
 /* Modo 8: cada palabra = 4 pixeles. Para el pixel k (0..3, izq a der), sea s=2*(3-k):
-   byte0: bit s+1 = Verde, bit s = Flash ; byte1: bit s+1 = Rojo, bit s = Azul.
-   Modo 4: cada palabra = 8 puntos fisicos (byte0 = verde, byte1 = rojo, bit 7 = el de la izquierda). Un punto del juego (x de 0 a 255) son
-   2 puntos fisicos seguidos, que caen exactamente en las parejas de bits s+1 y s del modo 8: por eso las rutinas de punto, tramo y
-   relleno son las mismas en los dos modos y solo cambian las mascaras de color (el bit "flash" hace de segundo punto del verde y el
-   bit "azul" del rojo; ver gfx_ccode). Las lineas y las elipses de la vista de vuelo usan los 512 puntos (sufijo _hr). */
+   byte0: bit s+1 = Verde, bit s = Flash ; byte1: bit s+1 = Rojo, bit s = Azul. */
 #define OFF(x,y) ((long)(y) * SCR_STRIDE + (((x) >> 2) << 1))
 
-u8 gfx_m4 = 0;
-u8 gfx_hires_opt = 0;
-void (*gfx_mode_hook)(void) = 0;
-
-static const u8 ccm4[8] = { 0, 15, 3, 15, 12, 15, 15, 15 };   /* modo 4: negro, rojo (2) y verde (4) tal cual; todo lo demas, blanco */
-#define CC(c) (gfx_m4 ? ccm4[(c) & 7] : (u8)((c) & 7))
+#define CC(c) ((u8)((c) & 7))
 
 u8 gfx_ccode(u8 c) { return CC(c); }
-
-void gfx_set_mode(int m4)
-{
-    gfx_m4 = (u8)(m4 ? 1 : 0);
-    if (gfx_mode_hook) gfx_mode_hook();
-}
 
 static int iabs(int v) { return v < 0 ? -v : v; }
 
@@ -74,21 +59,6 @@ void gfx_xor_pixel(int x, int y, u8 c)
 #endif
 }
 
-/* Modo 4: un punto fisico (x de 0 a 511) en XOR, con el mismo desplazamiento vertical que gfx_xor_pixel. En modo 8 no hay resolucion
-   doble: es el punto del juego x / 2 */
-void gfx_xor_pixel_hr(int x, int y, u8 c)
-{
-    u8 *p, m, cc;
-    if (!gfx_m4) { gfx_xor_pixel(x >> 1, y, c); return; }
-    y += yoff;
-    if ((unsigned)x > 511U || (unsigned)y > 255U) return;
-    cc = CC(c);
-    p = screen + (long)y * SCR_STRIDE + (((long)x >> 3) << 1);
-    m = (u8)(0x80 >> (x & 7));
-    if (cc & 4) p[0] ^= m;
-    if (cc & 2) p[1] ^= m;
-}
-
 u8 gfx_get(int x, int y)
 {
     u8 *p;
@@ -98,7 +68,6 @@ u8 gfx_get(int x, int y)
     p = screen + OFF(x, y);
     s = 2 * (3 - (x & 3));
     g = (p[0] >> (s + 1)) & 1; r = (p[1] >> (s + 1)) & 1;
-    if (gfx_m4) return (u8)((g << 2) | (r << 1) | (g & r));       /* blanco = verde y rojo */
     return (u8)((g << 2) | (r << 1) | ((p[1] >> s) & 1));
 }
 
@@ -132,7 +101,9 @@ void gfx_fill_lines(int y, int n, u8 c)
 #endif
 }
 
-/* Copia rapida de n bytes (multiplo de 4) a la pantalla o desde ella; por palabras largas si las dos direcciones son pares */
+/* Copia rapida de n bytes (multiplo de 4) a la pantalla o desde ella; por palabras largas si las dos direcciones son pares.
+   En el QL va en ensamblador (src/ql_copy.asm, ASM_COPY: movem.l de 48 bytes) */
+#ifndef ASM_COPY
 void gfx_copy(u8 *dst, const u8 *src, long n)
 {
 #ifndef __GNUC__
@@ -152,6 +123,7 @@ void gfx_copy(u8 *dst, const u8 *src, long n)
         for (i = 0; i < n; i++) dst[i] = src[i];
     }
 }
+#endif
 
 void gfx_clear(u8 c) { gfx_fill_lines(0, SCR_H, c); }
 
@@ -176,7 +148,6 @@ extern void ql_hline(long x0, long x1, long y, long c, long scr);
 extern void ql_vline(long x, long y0, long y1, long c, long scr);
 extern void ql_frame(long *blk);
 extern void ql_ellrows(long *blk);                                          /* ql_ellrows.asm */
-extern void ql_ellrows4(long *blk);                                         /* modo 4, a los 512 puntos */
 extern void ql_clearcells(long col, long row, long ncols, long nrows, long scr);
 #endif
 
@@ -278,35 +249,22 @@ void gfx_rect(int x, int y, int w, int h, u8 c)
    borra lo dibujado, asi que no hace falta guardar los puntos. Todo en long (en c68 int es de 16 bits): con rx <= 300 y ry <= 360 los
    terminos de error caben en 32 bits. Recorta al rectangulo (clx0, cly0)-(clx1, cly1); si cabe entero va sin comprobar cada punto. */
 static u8 el_col;
-static int el_x0, el_y0, el_x1, el_y1, el_clip, el_hr;
+static int el_x0, el_y0, el_x1, el_y1, el_clip;
 
 static void el_plot(int x, int y)
 {
     if (el_clip && (x < el_x0 || x > el_x1 || y < el_y0 || y > el_y1)) return;
-    if (el_hr) gfx_xor_pixel_hr(x, y, el_col); else gfx_xor_pixel(x, y, el_col);
+    gfx_xor_pixel(x, y, el_col);
 }
 
-static void ellipse_core(int cx, int cy, int rx, int ry, u8 c, int clx0, int cly0, int clx1, int cly1, int hr);
-
-/* En modo 4 la elipse se dibuja a los 512 puntos: el semieje horizontal es 2 rx puntos fisicos (rx y ry son los del juego, con el
-   aspecto del monitor ya aplicado a ry: los puntos fisicos de modo 4 son la mitad de anchos que los de modo 8, el mismo 2 x que las lineas) */
 void gfx_ellipse_xor(int cx, int cy, int rx, int ry, u8 c, int clx0, int cly0, int clx1, int cly1)
-{
-    if (gfx_m4) {
-        if (rx < 0) rx = -rx;
-        if (cx + rx < clx0 || cx - rx > clx1) return;      /* antes de doblar: cx puede ser grande y en c68 int es de 16 bits */
-        ellipse_core(2 * cx, cy, 2 * rx, ry, c, 2 * clx0, cly0, 2 * clx1 + 1, cly1, 1);
-    } else ellipse_core(cx, cy, rx, ry, c, clx0, cly0, clx1, cly1, 0);
-}
-
-static void ellipse_core(int cx, int cy, int rx, int ry, u8 c, int clx0, int cly0, int clx1, int cly1, int hr)
 {
     long a, b, dx, dy, err, e2, a8, b8;
     int x0, x1, y0, y1;
     if (rx < 0) rx = -rx;
     if (ry < 0) ry = -ry;
     if (cx + rx < clx0 || cx - rx > clx1 || cy + ry < cly0 || cy - ry > cly1) return;       /* fuera del todo */
-    el_col = c; el_x0 = clx0; el_y0 = cly0; el_x1 = clx1; el_y1 = cly1; el_hr = hr;
+    el_col = c; el_x0 = clx0; el_y0 = cly0; el_x1 = clx1; el_y1 = cly1;
     el_clip = !(cx - rx >= clx0 && cx + rx <= clx1 && cy - ry >= cly0 && cy + ry <= cly1);
     if (rx == 0 || ry == 0) {                          /* degenerada: un punto o un segmento */
         for (y0 = cy - ry; y0 <= cy + ry; y0++) for (x0 = cx - rx; x0 <= cx + rx; x0++) el_plot(x0, y0);
@@ -325,7 +283,7 @@ static void ellipse_core(int cx, int cy, int rx, int ry, u8 c, int clx0, int cly
         blk[0] = a8; blk[1] = b8;
         blk[2] = (long)GFX_GM(CC(c));
         blk[3] = (long)GFX_RM(CC(c));
-        blk[18] = (long)hr;
+        blk[18] = 0L;
         blk[4] = clx0; blk[5] = cly0; blk[6] = clx1; blk[7] = cly1;
         blk[8] = dx; blk[9] = dy; blk[10] = 0L; blk[11] = err;
         blk[12] = (long)screen; blk[13] = 2L * ry;
@@ -384,52 +342,15 @@ void gfx_ellipse_rows(int rx, int ry, u8 *half)
     }
 }
 
-/* Modo 4, a los 512 puntos: igual que gfx_ellipse_rows pero con el semieje rx ya en puntos fisicos (hasta 510) y semianchos de 16 bits */
-static void ell_rows_hr(int rx, int ry, unsigned short *half)
-{
-    long a, b, dx, dy, err, e2, a8, b8;
-    int x0, x1, y0, last = -1, d;
-    if (rx == 0 || ry == 0) { for (d = 0; d <= ry; d++) half[d] = (unsigned short)rx; return; }
-    y0 = 0;
-    a = 2L * rx; b = 2L * ry;
-    dx = 4L * (1L - a) * b * b;
-    dy = 4L * a * a;
-    err = dx + dy;
-    a8 = 8L * a * a; b8 = 8L * b * b;
-    x0 = -rx; x1 = rx;
-    do {
-        if (y0 != last && y0 <= ry) { half[y0] = (unsigned short)x1; last = y0; }
-        e2 = 2L * err;
-        if (e2 <= dy) { y0++; dy += a8; err += dy; }
-        if (e2 >= dx || 2L * err > dy) { x0++; x1--; dx += b8; err += dx; }
-    } while (x0 <= x1);
-    for (d = y0; d <= ry; d++) {
-        int v = x1 + 1 < 0 ? 0 : x1 + 1;
-        if (d > last || half[d] < v) half[d] = (unsigned short)v;
-    }
-}
-
 /* Tabla de tramos del contorno de una elipse de semiejes rx, ry (ry <= 303): para cada distancia dy = 0..ry del centro, tab[2 * dy] = lo y
    tab[2 * dy + 1] = hi: el contorno de esa fila es cx + lo .. cx + hi (y su reflejo a la izquierda; con lo = 0, un unico tramo cx - hi .. cx + hi).
    Sale de la tabla de semianchos half[] (gfx_ellipse_rows): fila dy < ry: de half[dy + 1] + 1 a half[dy] si half[dy + 1] < half[dy], si no el
    punto half[dy]; fila dy = ry: de 0 a half[ry]. Es el mismo contorno que dibuja gfx_ellipse_xor (punto medio): comprobado punto a punto en
-   make test_ellrows. Mide 2 * (ry + 1) bytes. En modo 4 la tabla es de palabras de 16 bits (unsigned short, direccion par; 4 * (ry + 1)
-   bytes) y en puntos fisicos: rx es el semieje del juego y el contorno sale con 2 rx. */
+   make test_ellrows. Mide 2 * (ry + 1) bytes. */
 void gfx_ell_spans(int rx, int ry, u8 *tab)
 {
     static u8 half[310];                         /* ry llega a (6 * 255 + 2) / 5 = 306 */
     int dy;
-    if (gfx_m4) {
-        static unsigned short half16[304];
-        unsigned short *t = (unsigned short *)tab;
-        ell_rows_hr(2 * (rx < 0 ? -rx : rx), ry < 0 ? -ry : ry, half16);
-        if (ry < 0) ry = -ry;
-        for (dy = 0; dy <= ry; dy++) {
-            t[2 * dy + 1] = half16[dy];
-            t[2 * dy] = (unsigned short)((dy == ry) ? 0 : ((half16[dy + 1] < half16[dy]) ? half16[dy + 1] + 1 : half16[dy]));
-        }
-        return;
-    }
     gfx_ellipse_rows(rx, ry, half);
     for (dy = 0; dy <= ry; dy++) {
         tab[2 * dy + 1] = half[dy];
@@ -447,32 +368,6 @@ static int ell_span(int y, int cy, int ry, const u8 *tab, int *lo, int *hi)
     return 1;
 }
 
-#ifndef ASM_LINE
-/* Modo 4 (puntos fisicos): la misma tabla en palabras de 16 bits */
-static int ell_span_hr(int y, int cy, int ry, const unsigned short *tab, int *lo, int *hi)
-{
-    int dy = y - cy;
-    if (dy < 0) dy = -dy;
-    if (ry < 0 || dy > ry) return 0;
-    *lo = tab[2 * dy]; *hi = tab[2 * dy + 1];
-    return 1;
-}
-
-static void hline_hr(int x0, int x1, int y, u8 c)       /* x0 <= x1, 0 a 511 recortado */
-{
-    if (x0 < 0) x0 = 0;
-    if (x1 > 511) x1 = 511;
-    for (; x0 <= x1; x0++) gfx_xor_pixel_hr(x0, y, c);
-}
-
-static void ell_xor_spans_hr(int cx, int lo, int hi, int y, u8 c)
-{
-    if (lo == 0) { hline_hr(cx - hi, cx + hi, y, c); return; }
-    hline_hr(cx - hi, cx - lo, y, c);
-    hline_hr(cx + lo, cx + hi, y, c);
-}
-#endif
-
 static void ell_xor_spans(int cx, int lo, int hi, int y, u8 c)
 {
     if (lo == 0) { gfx_hline_xor(cx - hi, cx + hi, y, c); return; }
@@ -483,8 +378,7 @@ static void ell_xor_spans(int cx, int lo, int hi, int y, u8 c)
 /* Cambia una elipse (centro ocx, ocy, semialto ory, tabla de tramos otab; ory = -1 si no habia ninguna) por otra (ncx, ncy, nry, ntab; nry = -1 para
    borrarla), recortadas a x 0..255 e y 0..cly1, FILA A FILA: en cada linea se borra lo viejo y se dibuja lo nuevo seguidos (y se salta si
    no cambia), asi la elipse nunca desaparece entera. El resultado en pantalla es el mismo que gfx_ellipse_xor(vieja) + gfx_ellipse_xor(nueva)
-   (XOR). yoff debe ser 0. En el QL va en ensamblador (ql_ellrows.asm). En modo 4 las tablas son de 16 bits y en puntos fisicos
-   (gfx_ell_spans), los centros siguen siendo del juego (x fisica = 2 x) y se recorta a 0..511. */
+   (XOR). yoff debe ser 0. En el QL va en ensamblador (ql_ellrows.asm). */
 void gfx_ell_update(int ocx, int ocy, int ory, const u8 *otab, int ncx, int ncy, int nry, const u8 *ntab, u8 c, int cly1)
 {
     int top = 32767, bot = -32768, y;
@@ -503,21 +397,10 @@ void gfx_ell_update(int ocx, int ocy, int ory, const u8 *otab, int ncx, int ncy,
         blk[10] = (long)GFX_GM(CC(c));
         blk[11] = (long)GFX_RM(CC(c));
         blk[12] = (long)screen;
-        if (gfx_m4) { blk[2] = 2L * ocx; blk[6] = 2L * ncx; ql_ellrows4(blk); }
-        else ql_ellrows(blk);
+        ql_ellrows(blk);
         return;
     }
 #else
-    if (gfx_m4) {
-        for (y = top; y <= bot; y++) {
-            int olo, ohi, nlo, nhi, o = ell_span_hr(y, ocy, ory, (const unsigned short *)otab, &olo, &ohi), n = ell_span_hr(y, ncy, nry, (const unsigned short *)ntab, &nlo, &nhi);
-            if (!o && !n) continue;
-            if (o && n && olo == nlo && ohi == nhi && ocx == ncx) continue;
-            if (o) ell_xor_spans_hr(2 * ocx, olo, ohi, y, c);
-            if (n) ell_xor_spans_hr(2 * ncx, nlo, nhi, y, c);
-        }
-        return;
-    }
     for (y = top; y <= bot; y++) {
         int olo, ohi, nlo, nhi, o = ell_span(y, ocy, ory, otab, &olo, &ohi), n = ell_span(y, ncy, nry, ntab, &nlo, &nhi);
         if (!o && !n) continue;

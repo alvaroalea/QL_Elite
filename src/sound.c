@@ -50,11 +50,13 @@ void snd_music(int on)
 }
 
 /* Duracion de un efecto en el PSG. Los del original duran lo que sus clics (muchos, menos de un cuadro de 20 ms): con un minimo de 2
-   cuadros; las explosiones y el ruido, algo mas largos que en el Apple II (decision propia: un PSG suena mejor con un ruido que se apaga) */
+   cuadros; las explosiones y el ruido, mas largos que en el Apple II (decision propia: el del original es un chasquido de pocos ms;
+   una explosion con su cola suena mas real): 15 clics (impacto) 0,3 s, 55 (nave destruida) 0,7 s, 210 (muerte) 1,6 s. El laser, 160 ms */
 long snd_fx_ticks(int kind, long cycles, long clicks)
 {
     long t = (clicks * cycles / 1020L + 10) / 20;           /* ms a 1,0205 MHz -> cuadros */
-    if (kind == SND_FX_EXPL) t = 8 + clicks / 6;
+    if (kind == SND_FX_EXPL) t = 8 + clicks / 2;
+    else if (kind == SND_FX_LASER) t = 8;
     else if (kind == SND_FX_NOISE && t < 6) t = 6;
     if (t < 2) t = 2;
     if (t > 80) t = 80;
@@ -175,16 +177,22 @@ void snd_soblip(int x, int y)
     sweep(snd_pitch_from_cycles(c0), snd_pitch_from_cycles(c1), snd_units_from(y, (c0 + c1) / 2), 0, SND_P_BLIP);
 }
 
-/* SOEXPL: T sube de 51 a 50+y (sin pasar de 256); ciclos ~ 9*T + 1010 (retardo aleatorio medio ~900) */
+/* SOEXPL: T sube de 51 a 50+y (sin pasar de 256); ciclos ~ 9*T + 1010 (retardo aleatorio medio ~900). En el original es un
+   chasquido de ruido de 15 a 200 ms; aqui (propio) dura mas y baja: por el IPC, un barrido con ruido (aleatorio y difuso al maximo)
+   de pitch 16 (~900 Hz) a 60 + y / 2 (~165 Hz para la nave destruida, ~70 Hz la muerte) en 120 + 5 y ms (0,2 s el impacto, 0,4 s la
+   nave destruida, 1,2 s la muerte). Por el PSG: ver sound_psg.c. Los DORND del retardo aleatorio son los del original */
 void snd_soexpl(int y)
 {
-    long t1 = 50 + y, c0, c1;
+    long t1 = 50 + y, c0, c1, n = y ? y : 256, ms, hi;
     if (t1 > 256) t1 = 256;
     c0 = 9 * 51L + 1010; c1 = 9 * t1 + 1010;
-    if (psg_on) psg_fx(SND_FX_EXPL, c0, c1, y ? y : 256, y >= 200 ? SND_P_DEATH : SND_P_EXPL);
-    else sweep(snd_pitch_from_cycles(c0), snd_pitch_from_cycles(c1), snd_units_from(y, (c0 + c1) / 2), 1,
-          y >= 200 ? SND_P_DEATH : SND_P_EXPL);
-    dornds(y ? y : 256);                         /* DEY; BNE BEEPL4 */
+    if (psg_on) psg_fx(SND_FX_EXPL, c0, c1, n, n >= 200 ? SND_P_DEATH : SND_P_EXPL);
+    else {
+        ms = 120 + 5 * n; if (ms > 1400) ms = 1400;
+        hi = 60 + n / 2; if (hi > 200) hi = 200;
+        sweep(16, hi, ms * 1000L / 44, 1, n >= 200 ? SND_P_DEATH : SND_P_EXPL);
+    }
+    dornds(n);                                   /* DEY; BNE BEEPL4 */
 }
 
 /* SOHISS: ~965 ciclos por clic (retardo aleatorio medio). y = 0 significa 256 clics */
@@ -206,12 +214,14 @@ void snd_sobomb(void)
     dornds(25);
 }
 
-/* LASNOISE: 11 clics, T de 152 a 172 (+2 por clic), ciclos = 5*T + 21 */
+/* LASNOISE: en el original, 11 clics con T de 152 a 172 (+2 por clic, ciclos = 5*T + 21): un clic de ~9 ms a ~600 Hz. Propio: el
+   "pew" de los blasters del cine, un tono que cae deprisa y luego mas despacio. Por el IPC, barrido lineal del periodo de pitch 2 (~985 Hz,
+   el mas agudo que se permite) a 45 (~210 Hz) en 150 ms: la frecuencia, 1 / periodo, cae primero deprisa. Por el PSG (sound_psg.c),
+   de ~2 kHz a ~500 Hz en 160 ms, apagandose */
 void snd_lasnoise(void)
 {
-    long c0 = 5L * 152 + 21, c1 = 5L * 172 + 21;
-    if (psg_on) { psg_fx(SND_FX_SWEEP, c0, c1, 11, SND_P_LASER); return; }
-    sweep(snd_pitch_from_cycles(c0), snd_pitch_from_cycles(c1), snd_units_from(11, (c0 + c1) / 2), 0, SND_P_LASER);
+    if (psg_on) { psg_fx(SND_FX_LASER, 0, 0, 8, SND_P_LASER); return; }
+    sweep(SND_MIN_PITCH, 45, 150L * 1000L / 44, 0, SND_P_LASER);
 }
 
 void snd_beep(void) { snd_sobeep(110, 30); }

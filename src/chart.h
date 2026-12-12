@@ -18,6 +18,8 @@ void chart_draw(int local);           /* dibuja la carta completa (sobre pantall
 void chart_sight(u8 view);            /* SIGHT: mira del laser de la vista (0..3) en la vista espacial (tras borrar la vista) */
 void chart_sight_forget(void);        /* la vista se ha borrado sin volver a pintar la mira */
 void chart_sight_update(u8 view);     /* cada fotograma: cruz o aspa (estacion cerca) segun la S */
+void chart_sight_xor(void);           /* dibuja (o quita, XOR) la mira decidida por las tres anteriores */
+int  chart_sight_layer(int draw, int *box);   /* v3d_sight_hook: la mira en la capa final de view3d (lineas solidas) */
 void chart_cursor(int local);         /* TT103: cruz del sistema objetivo (XOR: dos llamadas la borran) */
 void chart_ping_set(void);        /* ping sin dibujar */
 void chart_ping(int local);           /* ping + TT103: el cursor vuelve al sistema actual (tecla O) */

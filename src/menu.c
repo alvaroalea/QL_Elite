@@ -17,6 +17,7 @@
 #include "detok.h"
 #include "config.h"
 #include "dash.h"
+#include "view3d.h"
 
 #define ROW_MSG 28
 
@@ -723,7 +724,9 @@ static int title_loop(void)
     }
     rc = shipview_radius(SHIPT_COBRA_MK_3);
     zend = TITLE_Z;
+    v3d_begin();                                     /* la nave se pinta con ql3d sobre un buffer de trabajo (view3d.c) */
     shipview_draw16(type, 0, 0, z, ay, ax, title_heap, state_slot(0), 1);
+    v3d_present();
     for (;;) {
         ch = in_poll();
         if (ch == KC_QUIT) return TITLE_QUIT;
@@ -740,7 +743,6 @@ static int title_loop(void)
                 } else {                             /* se aleja; al perderse entra otro modelo */
                     z += (z - zend) / 8 + 12;
                     if (z >= TITLE_FAR) {
-                        zxx19 = title_heap; zlsnum = 1; zlsnum2 = title_heap[0]; ship_lsclr();   /* borra las lineas de la ultima */
                         state_clear();
                         idx = (idx + 1) % TITLE_NSHIPS;
                         type = title_ships[idx];
@@ -748,10 +750,12 @@ static int title_loop(void)
                         zend = rcz < 400L ? 400L : (rcz > 1400L ? 1400L : rcz);
                         z = TITLE_FAR; phase = 0;
                         shipview_draw16(type, 0, 0, z, ay, ax, title_heap, state_slot(0), 1);
+                        v3d_present();
                         continue;
                     }
                 }
                 shipview_draw16(type, 0, 0, z, ay, ax, title_heap, state_slot(0), 0);
+                v3d_present();
             }
             continue;
         }
@@ -759,6 +763,8 @@ static int title_loop(void)
         if (ch == '1') return TITLE_NEW;
         if (ch == 'q') return TITLE_QUIT;
         if (ch == '2') {
+            v3d_discard();                           /* el dialogo va directamente en la pantalla (sin la nave) */
+            v3d_end();
             for (i = 0; i < CMDR_NAMELEN + 1; i++) name[i] = 0;
             if (edit_name(25, "LOAD WHICH COMMANDER?", name) > 0) {
                 snd_off();
@@ -768,6 +774,7 @@ static int title_loop(void)
                 ui_msg(save_errstr(r), 1);
             } else if (in_quit) return TITLE_QUIT;
             else txt_clear_rows(25, 3, C_BLACK);
+            v3d_begin();
         }
     }
 }
@@ -775,9 +782,10 @@ static int title_loop(void)
 int scr_title(void)
 {
     int svc = view_cy, svh = clip_h, svy = view_yscale, r;
-    plat_mode(gfx_hires_opt);                                     /* el titulo va en modo 4 si esta la opcion de 512 (y si no, en modo 8) */
     view_cy = TITLE_CY; clip_h = TITLE_CLIP; view_yscale = 1;     /* centro del hueco libre y aspecto 1,2 del monitor */
     r = title_loop();
+    v3d_discard();
+    v3d_end();
     view_cy = svc; clip_h = svh; view_yscale = svy;
     return r;
 }

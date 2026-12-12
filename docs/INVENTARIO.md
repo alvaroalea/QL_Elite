@@ -5,21 +5,21 @@ Generado por `tools/inventory.py` a partir de la fuente de referencia (Mark Moxo
 ## Resumen
 
 - Rutinas de la fuente: **528**
-- **Portadas** (con la funcion C que las cubre): **426**, de ellas verificadas contra el 6502: 350, **no verificables** (dependen del hardware del Apple II o de pantallas propias; no se vuelven a pedir): 72 y pendientes de verificar: 4
-- **No necesarias** en la version QL (cargador, proteccion anticopia, RWTS del DOS, tablas de HGR, utilidades que da el compilador de C, etc.): **102**
+- **Portadas** (con la funcion C que las cubre): **423**, de ellas verificadas contra el 6502: 345, **no verificables** (dependen del hardware del Apple II o de pantallas propias; no se vuelven a pedir): 72 y pendientes de verificar: 6
+- **No necesarias** en la version QL (cargador, proteccion anticopia, RWTS del DOS, tablas de HGR, utilidades que da el compilador de C, etc.): **105**
 - **Sin portar** (pendientes de implementar, incluidas las parciales): **0**
 
-Comprobacion: total = portadas + no necesarias + sin portar (528 = 426 + 102 + 0).
+Comprobacion: total = portadas + no necesarias + sin portar (528 = 423 + 105 + 0).
 
 | Area | Total | Portadas | De ellas verificadas | No verificables | No necesarias | Pendientes verificar | Pendientes implementar |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Charts | 9 | 9 | 9 | 0 | 0 | 0 | 0 |
 | Dashboard | 29 | 29 | 28 | 1 | 0 | 0 | 0 |
 | Drawing circles | 9 | 9 | 9 | 0 | 0 | 0 | 0 |
-| Drawing lines | 27 | 23 | 20 | 3 | 4 | 0 | 0 |
+| Drawing lines | 27 | 22 | 19 | 3 | 5 | 0 | 0 |
 | Drawing pixels | 6 | 3 | 3 | 0 | 3 | 0 | 0 |
 | Drawing planets | 7 | 7 | 7 | 0 | 0 | 0 | 0 |
-| Drawing ships | 5 | 4 | 4 | 0 | 1 | 0 | 0 |
+| Drawing ships | 5 | 4 | 2 | 0 | 1 | 2 | 0 |
 | Drawing suns | 3 | 3 | 3 | 0 | 0 | 0 | 0 |
 | Drawing the screen | 18 | 8 | 7 | 1 | 10 | 0 | 0 |
 | Equipment | 6 | 6 | 5 | 1 | 0 | 0 | 0 |
@@ -28,8 +28,8 @@ Comprobacion: total = portadas + no necesarias + sin portar (528 = 426 + 102 + 0
 | Loader | 5 | 0 | 0 | 0 | 5 | 0 | 0 |
 | Main loop | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
 | Market | 19 | 19 | 8 | 11 | 0 | 0 | 0 |
-| Maths (Arithmetic) | 52 | 51 | 51 | 0 | 1 | 0 | 0 |
-| Maths (Geometry) | 19 | 19 | 19 | 0 | 0 | 0 | 0 |
+| Maths (Arithmetic) | 52 | 50 | 50 | 0 | 2 | 0 | 0 |
+| Maths (Geometry) | 19 | 18 | 18 | 0 | 1 | 0 | 0 |
 | Missions | 16 | 10 | 10 | 0 | 6 | 0 | 0 |
 | Moving | 8 | 8 | 8 | 0 | 0 | 0 | 0 |
 | Save and load | 61 | 27 | 7 | 20 | 34 | 0 | 0 |
@@ -43,7 +43,7 @@ Comprobacion: total = portadas + no necesarias + sin portar (528 = 426 + 102 + 0
 | Universe | 34 | 32 | 32 | 0 | 2 | 0 | 0 |
 | Utility routines | 18 | 1 | 1 | 0 | 17 | 0 | 0 |
 | Workspaces | 7 | 0 | 0 | 0 | 7 | 0 | 0 |
-| **Total** | **528** | **426** | **350** | **72** | **102** | **4** | **0** |
+| **Total** | **528** | **423** | **345** | **72** | **105** | **6** | **0** |
 
 Columnas: *Portadas* = verificadas + no verificables + pendientes de verificar (incluye los equivalentes propios); *No verificables* = portadas que no tienen equivalente comparable en el original (estado no-verificable: no se piden en las rondas de verificacion); *Pendientes verificar* = estados transcripcion, sin-verificar y propia; *Pendientes implementar* = sin portar o parciales.
 
@@ -116,7 +116,7 @@ Columnas: *Portadas* = verificadas + no verificables + pendientes de verificar (
 | CIRCLE2 | Draw a circle (for the planet or chart) | verificada | `circle2_draw` | make test_planet (secuencias de PLANET contra el 6502) |
 | CHKON | Check whether any part of a circle appears on the extended screen | verificada | `sun_chkon` | make test_planet (secuencias de PLANET contra el 6502) |
 
-## Drawing lines (23 portadas de 27, 4 no necesarias)
+## Drawing lines (22 portadas de 27, 5 no necesarias)
 
 | Rutina | Resumen | Estado | C | Nota |
 |---|---|---|---|---|
@@ -132,13 +132,13 @@ Columnas: *Portadas* = verificadas + no verificables + pendientes de verificar (
 | NLIN | Draw a horizontal line at pixel row 23 to box in a title | no-verificable | `ui_title` | titulo con la linea que lo subraya (menu.c); NLIN = INCYC + NLIN2(23) |
 | NLIN2 | Draw a screen-wide horizontal line at the pixel row in A | verificada | `nlin2` | make test_draw (HLOIN de 0 a 255 en azul) |
 | HLOIN2 | Remove a line from the sun line heap and draw it on-screen | verificada | `hloin2` | make test_planet (secuencias de PLANET contra el 6502) |
-| LASLI | Draw the laser lines for when we fire our lasers | verificada | `lasli`, `lasli2` | vertice, calor, DENGY y las cuatro lineas (LL30); LASLI2 borra en XOR |
+| LASLI | Draw the laser lines for when we fire our lasers | verificada | `lasli`, `laser_overlay` | vertice, calor y DENGY (contra el 6502); las cuatro lineas de LASLI/LASLI2 son propias: dos triangulos rojos en la capa final de view3d (laser_overlay), encima de las naves |
 | DVLOIN | Draw a vertical line from (A, GCYT) to (A, GCYB) | verificada | `dvloin` | por inspeccion: VLOIN de (A, GCYT) a (A, GCYB), y VLOIN esta verificada con make test_lines |
 | TT15 | Draw a set of crosshairs | verificada | `tt15`, `chart_tt15` | make test_draw (HLOIN y VLOIN con sus argumentos y COL) |
 | EDGES | Draw a horizontal line given a centre and a half-width | verificada | `edges` | make test_planet (secuencias de PLANET contra el 6502) |
 | LL118 | Move a point along a line until it is on-screen | verificada | `ship_clip` | dentro de ship3d.c (verificada con el 6502) |
 | LL145 | Clip line: Work out which end-points are on-screen, if any | verificada | `ship_clip` | recorte de linea (verificada con el 6502) |
-| LSPUT | Draw a ship line using flicker-free animation | verificada | `ship_lsput` | linea de nave en el monton con animacion sin parpadeo (dentro de LL9, verificada) |
+| LSPUT | Draw a ship line using flicker-free animation | no-necesaria |  | monton de lineas de las naves (XOR): con ql3d las naves se pintan de nuevo en cada fotograma |
 | sightcol | Colours for the crosshair sights on the different laser types | verificada | `chart_sight` | make test_draw (azul, rojo, blanco, blanco) |
 | beamcol | An unused table of laser colours | no-necesaria |  | tabla sin uso en el original |
 | TWFL | Ready-made pixel bytes for the left end of a horizontal line | no-necesaria |  | tablas de la pantalla de alta resolucion del Apple II (direcciones de fila, mascaras de pixel y colores); gfx.c escribe directamente en la pantalla del QL |
@@ -178,8 +178,8 @@ Columnas: *Portadas* = verificadas + no verificables + pendientes de verificar (
 | scacol | Ship colours on the scanner | verificada | `scacol`, `space_scacol` | make test_draw (tabla); CYAN y MAG son WHITE en el Apple II; el QL usa colores propios (scan_color) y scacol solo sirve para las pruebas |
 | DOEXP | Draw an exploding ship | verificada | `doexp` | make test_draw (CPIX con X, Y y COL; monton, INWK+31 y RAND); el color de las particulas (azul/rojo/fuzzy/otro del Apple II) se muestra como cian/rojo/amarillo/blanco |
 | exlook | A table to shift X left by one place when X is 0 or 1 | no-necesaria |  | tabla de EXNO (sonido de explosion): el sonido ya esta en sound.c |
-| SHPPT | Draw a distant ship as a point rather than a full wireframe | verificada | `ship_shppt` |  |
-| LL9 | Draw ship: Check if ship is exploding, check if ship is in front | verificada | `ship_ll9` | en el juego con ship_exact (LL9_EXACT: productos y cocientes exactos, mejora propia; make test_ll9prec); verificada sin el |
+| SHPPT | Draw a distant ship as a point rather than a full wireframe | propia | `shppt` | punto de 2 x 2 en la cola de ql3d (v3d_dot) en vez de dos lineas en el monton |
+| LL9 | Draw ship: Check if ship is exploding, check if ship is in front | propia | `ship_draw` | sustituida por ql3d (QL_GamesAPI, caras rellenas; src/view3d.c, src/ships_ql3d.c): ship_draw conserva la logica de LL9 (explosion, LL14, punto lejano SHPPT, rayo del canon, bit 3 de INWK+31 y XX3 para DOEXP) pero la nave va a la cola de ql3d; la transcripcion y ql_ll9.asm se quitaron |
 
 ## Drawing suns (3 portadas de 3)
 
@@ -228,7 +228,7 @@ Columnas: *Portadas* = verificadas + no verificables + pendientes de verificar (
 | Rutina | Resumen | Estado | C | Nota |
 |---|---|---|---|---|
 | DOENTRY | Dock at the space station and work out any mission progression | verificada | `missions_doentry`, `missions_choose`, `flight_run`, `combat_collide` | la decision de las sesiones informativas (EN1..EN5) verificada con make test_missions; se atraca por la ranura (ISDK), con el ordenador de atraque o, sin el, con C (provisional); energia y escudos se reponen al despegar |
-| ESCAPE | Launch our escape pod | no-verificable | `flight_escape`, `ships_escape` | orquestacion de FRS1 (verificada), 97 vueltas de MVEIT (verificada) y LL9 (verificada), SCAN y GOIN con la pantalla del port; lo propio (QQ20 = 0, FIST, ESCP = 0, QQ14 = 70) es trivial |
+| ESCAPE | Launch our escape pod | no-verificable | `flight_escape`, `ships_escape` | orquestacion de FRS1 (verificada), 97 vueltas de MVEIT (verificada) y ship_draw (ql3d), SCAN y GOIN con la pantalla del port; lo propio (QQ20 = 0, FIST, ESCP = 0, QQ14 = 70) es trivial |
 | DOCKIT | Apply docking manoeuvres to the ship in INWK | verificada | `dockit` | make test_equip (con TA2, GOPL, TA151 y la cola de TACTICS en dockit.c) |
 | DCS1 | Calculate the vector from the ideal docking position to the ship | verificada | `dcs1` | dentro de DOCKIT |
 | SESCP | Spawn an escape pod from the current (parent) ship | verificada | `sescp` | a traves de TACTICS (la capsula de una nave casi sin energia; make test_tactics) |
@@ -255,7 +255,7 @@ Columnas: *Portadas* = verificadas + no verificables + pendientes de verificar (
 | ou3 | Display "FUEL SCOOPS DESTROYED" as an in-flight message | verificada | `ouch` |  |
 | PLUT | Flip the coordinate axes for the four different views | verificada | `plut` | ejes de INWK por vista (1.000 casos con PLUT real); make test_flight |
 | LOOK1 | Initialise the space view | no-verificable | `change_view` | cambio de vista con la pantalla del port (TT66, FLIP, NWSTARS y SIGHT verificadas) |
-| SIGHT | Draw the laser crosshairs | verificada | `chart_sight` | make test_draw (con sightcol) |
+| SIGHT | Draw the laser crosshairs | verificada | `chart_sight`, `chart_sight_xor` | make test_draw (con sightcol); en el juego, chart_sight decide forma y color y chart_sight_layer la pinta con lineas solidas en la capa final de view3d (mismos puntos; el palo derecho, simetrico) |
 
 ## Keyboard (15 portadas de 19, 4 no necesarias)
 
@@ -321,7 +321,7 @@ Columnas: *Portadas* = verificadas + no verificables + pendientes de verificar (
 | ITEM | Macro definition for the market prices table | verificada | `uni_goods` | macro de la tabla QQ23 (make test_univ6502) |
 | QQ23 | Market prices table | verificada | `uni_goods` | tabla de mercancias, comprobada a traves de GVL y TT151 (make test_univ6502) |
 
-## Maths (Arithmetic) (51 portadas de 52, 1 no necesarias)
+## Maths (Arithmetic) (50 portadas de 52, 2 no necesarias)
 
 | Rutina | Resumen | Estado | C | Nota |
 |---|---|---|---|---|
@@ -373,12 +373,12 @@ Columnas: *Portadas* = verificadas + no verificables + pendientes de verificar (
 | LL28 | Calculate R = 256 * A / Q | verificada | `em_ll28` |  |
 | LL38 | Calculate (S A) = (S R) + (A Q) | verificada | `em_ll38` | salidas: A, S y el acarreo; make test_arith (2.000 casos con A, X, Y, C y la pagina cero al azar y valores limite; divisor 0 no se prueba) |
 | LL61 | Calculate (U R) = 256 * A / Q | verificada | `em_ll61` |  |
-| LL62 | Calculate 128 - (U R) | verificada | `ship_ll9` | etiqueta ll62 de LL9 (verificada) |
+| LL62 | Calculate 128 - (U R) | no-necesaria |  | etiqueta de LL9 (sustituido por ql3d) |
 | LL120 | Calculate (Y X) = (S x1_lo) * XX12+2 or (S x1_lo) / XX12+2 | verificada | `ll120_123` | recorte de linea (ship3d.c, verificadas) |
 | LL123 | Calculate (Y X) = (S R) / XX12+2 or (S R) * XX12+2 | verificada | `ll120_123` | recorte de linea (ship3d.c, verificadas) |
 | LL129 | Calculate Q = XX12+2, A = S EOR XX12+3 and (S R) = |S R| | verificada | `ll129` | dentro de ship3d.c (pendiente de la linea, verificada con el 6502) |
 
-## Maths (Geometry) (19 portadas de 19)
+## Maths (Geometry) (18 portadas de 19, 1 no necesarias)
 
 | Rutina | Resumen | Estado | C | Nota |
 |---|---|---|---|---|
@@ -400,7 +400,7 @@ Columnas: *Portadas* = verificadas + no verificables + pendientes de verificar (
 | TAS2 | Normalise the three-coordinate vector in K3 | verificada | `sm_tas2` | make test_geom (codigo original en el emulador); la brujula usa sim_tas2 (exacto); TACTICS y DOCKIT siguen con esta (el original se queda corto: TIS2 pierde el acarreo, docs/SIMULACION.md) |
 | NORM | Normalise the three-coordinate vector in XX15 | verificada | `sm_norm` | make test_geom (codigo original en el emulador) |
 | TIDY | Orthonormalise the orientation vectors for a ship | verificada | `sm_tidy` | make test_geom (codigo original en el emulador); en el juego: version propia con Gram-Schmidt (sim_tidy / ql_sim_tidy, docs/SIMULACION.md) |
-| LL51 | Calculate the dot product of XX15 and XX16 | verificada | `ship_ll51` |  |
+| LL51 | Calculate the dot product of XX15 and XX16 | no-necesaria |  | parte de LL9 (sustituido por ql3d) |
 
 ## Missions (10 portadas de 16, 6 no necesarias)
 
@@ -415,7 +415,7 @@ Columnas: *Portadas* = verificadas + no verificables + pendientes de verificar (
 | DEBRIEF2 | Finish mission 2 | verificada | `debrief2` | planos entregados: ENGY = 2, TALLY+1, make test_missions |
 | DEBRIEF | Finish mission 1 | verificada | `debrief` | Constrictor destruido: 5.000 CR, make test_missions |
 | TBRIEF | Start mission 3 | no-necesaria |  | comentada en el original (Trumbles, que esta version no tiene) |
-| BRIEF | Start mission 1 and show the mission briefing | verificada | `brief` | mision 1: el Constrictor girando (LL9/MVEIT) y la ficha 10, make test_missions |
+| BRIEF | Start mission 1 and show the mission briefing | verificada | `brief` | mision 1: el Constrictor girando (ship_draw con ql3d y MVEIT) y la ficha 10, make test_missions |
 | BRIS | Clear the screen, display "INCOMING MESSAGE" and wait for 2 | verificada | `bris` | INCOMING MESSAGE y DELAY 100 (ficha de salto 25), make test_missions |
 | PAUSE | Wait until a key is pressed for the Constrictor mission briefing | verificada | `mis_pause` | PAUSE2 y PAS1 (ficha de salto 22), make test_missions |
 | PAS1 | Change to the text view for the Constrictor mission briefing | verificada | `pas1`, `mis_tt66` | TT66 con la vista 1, make test_missions |
@@ -511,11 +511,11 @@ Columnas: *Portadas* = verificadas + no verificables + pendientes de verificar (
 | BOOP | Make a long, low beep | verificada | `snd_boop` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): no gasta DORND; el sonido es propio |
 | SOHISS | Make the sound of a launch from the station, hyperspace or missile | verificada | `snd_sohiss` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): Y DORND (256 si Y = 0) solo con el sonido activo, con la cadena de acarreos de DORND; el sonido es propio |
 | EXNO3 | Make the sound of a collision, or an exploding cargo canister or | verificada | `snd_exno3` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): SOEXPL con Y = 40 |
-| SOEXPL | Make an explosion sound | verificada | `snd_soexpl` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): Y DORND (256 si Y = 0) solo con el sonido activo; el sonido es propio |
+| SOEXPL | Make an explosion sound | verificada | `snd_soexpl` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): Y DORND (256 si Y = 0) solo con el sonido activo; el sonido es propio (2026-12-12: explosion mas larga y grave) |
 | BEEP | Make a short, high beep | verificada | `snd_beep` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): no gasta DORND ni toca RAND; el sonido es propio |
 | SOBEEP | Make a beep | verificada | `snd_sobeep` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): no gasta DORND; el tono es la traduccion de los ciclos del bucle (propia) |
 | SOBLIP | Make the sound of the hyperspace drive being engaged, or the sound | verificada | `snd_soblip` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): no gasta DORND; el barrido es la traduccion de los ciclos (propia) |
-| LASNOISE | Make the sound of our laser firing or the sound of us being hit by | verificada | `snd_lasnoise` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): no gasta DORND; el barrido es propio |
+| LASNOISE | Make the sound of our laser firing or the sound of us being hit by | verificada | `snd_lasnoise` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): no gasta DORND; el sonido es propio (2026-12-12: "pew" de blaster) |
 | LASNOISE2 | An unused routine that makes a different laser sound | no-necesaria |  | sin uso en el original |
 | SOBOMB | Make the sound of an energy bomb going off | verificada | `snd_sobomb` | make test_draw (los 25 DORND con el sonido activo, a traves de BOMBEFF2); el sonido es propio; tambien make test_soundorig |
 | CLICK | Toggle the state of the speaker (i.e. move it in or out) to make a | no-necesaria |  | conmutacion directa del altavoz del Apple II; el sonido sale por el IPC del QL (sound.c) |
@@ -725,7 +725,7 @@ Columnas: *Portadas* = verificadas + no verificables + pendientes de verificar (
 | Rutina | Resumen | Estado | C | Nota |
 |---|---|---|---|---|
 | ZP | Lots of important variables are stored in the zero page workspace | no-necesaria |  | la pagina cero se reparte en variables globales de C (state.c, emath.c): lo da el compilador |
-| XX3 | Temporary storage space for complex calculations | no-necesaria |  | tabla de coordenadas de pantalla de los vertices: matriz xx3 de ship3d.c |
+| XX3 | Temporary storage space for complex calculations | no-necesaria |  | tabla de coordenadas de pantalla de los vertices: matriz xx3 de ship3d.c (la rellena xx3_fill para DOEXP) |
 | K% | Ship data blocks and ship line heaps | no-necesaria |  | bloques de las naves: matriz de state.c (state_slot) y un monton de lineas por ranura en ships.c |
 | Disk | Variables used by the disk operations and DOS 3.3 RWTS routines | no-necesaria |  | variables de las operaciones de disco y de la RWTS del DOS 3.3: el QL usa QDOS |
 | UP | Configuration variables | no-necesaria |  | variables de configuracion: se sustituyen por variables de C (state.c, sound.c); los interruptores se portaran con TGINT y DKS3 |

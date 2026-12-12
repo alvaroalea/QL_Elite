@@ -163,20 +163,7 @@ u8 space_scacol(u8 type)
    rocas blancos y, en las demas naves, magenta si son enemigas (NEWB: hostil o pirata), cian si tienen IA y blanco si no
    (sin rumbo). Depende del estado de la nave, que puede cambiar entre el dibujo y el borrado (TACTICS, ANGRY): por eso el
    color con que se dibujo se guarda en el byte HEAP_SCAN del monton de lineas de la nave (ver space_scan) */
-static u8 scan_color_m8(u8 type);
-
-/* En modo 4 (solo negro, rojo, verde y blanco): verde y magenta pasan a rojo, cian y amarillo a verde; rojo y blanco igual */
 static u8 scan_color(u8 type)
-{
-    u8 c = scan_color_m8(type);
-    if (gfx_m4) {
-        if (c == C_GREEN || c == C_MAGENTA) return C_RED;
-        if (c == C_CYAN || c == C_YELLOW) return C_GREEN;
-    }
-    return c;
-}
-
-static u8 scan_color_m8(u8 type)
 {
     switch (type) {
     case SHIPT_CORIOLIS: case SHIPT_DODO: return C_YELLOW;
@@ -192,7 +179,7 @@ static u8 scan_color_m8(u8 type)
 }
 
 /* Cabeza y palo del radar (propios; el original pone un CPIX de 2 puntos en X1 - 2 y un VLOIN de 2 de ancho). La cabeza va
-   centrada en (x, y) sobre la columna del palo; en modo 4 cada punto del juego son 2 fisicos (la X sale de 6 x 3):
+   centrada en (x, y) sobre la columna del palo:
    misil: X de 3 x 3; estacion: rombo de 3 x 3 (4 puntos, hueco en el centro); naves: cuadrado lleno de 3 x 3;
    objetos inanimados (capsulas, placas, contenedores, rocas, asteroides, fragmentos, ermitano): raya de 3 x 1.
    El palo (1 punto de ancho, columna en ensamblador) va de la base y2 hasta la fila contigua a la cabeza, sin pisarla (XOR) */

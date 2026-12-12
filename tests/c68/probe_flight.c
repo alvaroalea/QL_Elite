@@ -42,7 +42,7 @@ int main(void)
         gfx_clear(C_BLACK);
         space_launch();
         dash_show(); space_scanner_reset(); dash_msblob(); dash_spblb();
-        chart_sight((u8)view);
+        chart_sight((u8)view); chart_sight_xor();
         stars_new();
         for (i = 0; i < 3; i++) space_spawn((u8)(SHIPT_VIPER + i));
         combat_reset();

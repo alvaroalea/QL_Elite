@@ -133,9 +133,7 @@ static void seg(int x1, int y1, int x2, int y2)        /* un segmento en XOR sin
 {
     int ex = x2, ey = y2;
     if (clip(&x1, &y1, &x2, &y2)) {
-        if (!gfx_m4) { aline8(x1, y1, x2, y2, !(x2 == ex && y2 == ey), colr); return; }
-        loin_draw((u8)x1, (u8)y1, (u8)x2, (u8)y2, colr);                       /* modo 4: ql_line a los 512 puntos */
-        if (x2 == ex && y2 == ey) loin_draw((u8)x2, (u8)y2, (u8)x2, (u8)y2, colr);   /* y se quita el final si no se recorto */
+        aline8(x1, y1, x2, y2, !(x2 == ex && y2 == ey), colr);
     }
 }
 

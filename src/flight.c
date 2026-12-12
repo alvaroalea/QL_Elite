@@ -8,6 +8,7 @@
 #include "state.h"
 #include "emath.h"
 #include "sound.h"
+#include "view3d.h"
 #include "dash.h"
 #include "space.h"
 #include "stars.h"
@@ -53,6 +54,7 @@ static void wait_frames(int n)             /* en el QL deja pasar tiempo real le
 {
     int i;
     unsigned long t0;
+    v3d_present();                          /* lo dibujado en el buffer de trabajo (view3d.c), a la pantalla */
     if (in_script) return;
     t0 = plat_ticks();
     if (t0 == 0UL) { for (i = 0; i < n; i++) in_poll(); return; }
@@ -64,6 +66,7 @@ static void ring_pace(void)
 {
     static unsigned long last = 0;
     unsigned long now;
+    v3d_present();                          /* cada anillo se ve (con view3d activa se dibuja en el buffer de trabajo) */
     if (in_script || plat_ticks() == 0UL) return;
     do { now = plat_ticks(); } while (now - last < RING_TICKS && now >= last);
     last = now;
@@ -318,14 +321,11 @@ static void opt_draw(void)
     opt_line(r++, "Caps in missions", 'U', (uptog & 0x80) != 0);
     opt_line(r++, "Author credits", 'X', (patg & 0x80) != 0);
     opt_line(r++, "Sound", 'S', snd_enabled());
-    opt_line(r++, "512 mode", 'M', gfx_hires_opt);
     r++;
     txt_color(C_CYAN, C_BLACK);
     txt_print_at(OPT_COL, r++, "ESC  Back to game");
     txt_print_at(OPT_COL, r, "Q    Back to menu");
 }
-
-static int mode_changed = 0;                        /* se cambio de modo de pantalla en la pausa: al reanudar hay que repintarlo todo */
 
 static int pause_options(void)
 {
@@ -342,13 +342,6 @@ static int pause_options(void)
         if (x == 27 || x == '-') return 0;                  /* de vuelta al juego */
         for (y = 0; y < 9; y++) if (y != 6) dks3(x, y);     /* K (JSTK) fuera: el joystick siempre esta activo */
         if (x == 'S') snd_enable(!snd_enabled());
-        if (x == 'M') {                                     /* propio: de modo 8 a modo 4 (512) y al reves: la pantalla se borra, se repinta el panel */
-            gfx_hires_opt = (u8)!gfx_hires_opt;
-            plat_mode(gfx_hires_opt);
-            redraw_panel();
-            clear_view();
-            mode_changed = 1;
-        }
         opt_draw();
     }
 }
@@ -558,8 +551,8 @@ static int flight_screens(int sc)
 {
     int pending = 0;
     key_ctx_menu();
+    v3d_suspend();                                          /* las pantallas de texto y las cartas van directamente en la pantalla */
     view_set_native(0);                                     /* las pantallas de texto y las cartas usan las coordenadas del original */
-    plat_mode(0);                                           /* y el modo 8, como dentro de la estacion */
     for (;;) {
         sc = scr_dispatch(sc);
         if (sc == SC_QUIT || in_quit) { return FL_QUIT; }
@@ -570,7 +563,7 @@ static int flight_screens(int sc)
     }
     key_ctx_flight();
     view_set_native(1);
-    plat_mode(gfx_hires_opt);                               /* de vuelta a la vista de vuelo (redraw_all repinta todo) */
+    v3d_resume();
     redraw_all();
     if (pending == 1) start_hyper(0);
     else if (pending == 2) start_hyper(1);
@@ -618,6 +611,7 @@ static void flight_death(void)
         stars_set_speed(zDELTA);
         stars_update((u8)view);
         dash_update();
+        v3d_present();
     }
     say("", 0);
 }
@@ -651,6 +645,8 @@ static int flight_loop(void)
     view_extras();
     stars_new();
     say(dash_loaded() ? "LAUNCHED" : "LAUNCHED (NO ELITE_DASH FILE)", 0);
+    v3d_begin();                                            /* desde aqui se dibuja en el buffer de trabajo y las naves con ql3d (view3d.c) */
+    v3d_sight_hook = chart_sight_layer;                     /* la mira, en la capa final (encima de las naves, color solido) */
     last_t = plat_ticks();
     for (;;) {
         /* propio: paso fijo. Toda la simulacion cuenta por fotograma y el original iba a ~10 FPS o menos: con mas
@@ -682,13 +678,14 @@ static int flight_loop(void)
             }
             if (ch == '=') {                                /* DK4: pausa (FREEZE) y teclas de configuracion */
                 key_ctx_menu();
+                v3d_suspend();                              /* la pausa se dibuja en la pantalla, sobre el ultimo fotograma */
                 pause_banner(1);
                 config_options_hook = pause_options;
                 config_options_used = 0;
                 r = freeze();
                 pause_banner(0);
-                if (mode_changed) { mode_changed = 0; redraw_all(); }                      /* otro modo de pantalla: el panel y la vista se pintan de nuevo (lo guardado de PAUSED ya no vale) */
-                else if (config_options_used) { clear_view(); stars_new(); view_extras(); }    /* la ventana tapaba la vista */
+                v3d_resume();
+                if (config_options_used) { clear_view(); stars_new(); view_extras(); }    /* la ventana tapaba la vista */
                 if (r) { snd_off(); return FL_DEATH; }    /* ESC: DEATH2 */
                 if (in_quit) return FL_QUIT;
                 key_ctx_flight();
@@ -750,6 +747,8 @@ static int flight_loop(void)
             hyper--;
             if (hyper == 0) arrive(); else say_hyper();
         }
+        laser_overlay();                                    /* los rayos del laser, en la capa final (encima de las naves) */
+        v3d_present();                                      /* las naves (ql3d) y el fotograma a la pantalla */
     }
 }
 
@@ -808,14 +807,15 @@ int flight_run(void)
 {
     int r;
     msg_t = 0; help_i = 0; help_t = 0;
-    plat_mode(gfx_hires_opt);                               /* la vista de vuelo va en modo 4 si esta la opcion de 512 */
     view_set_native(1);
     ships_spblb_hook = dash_spblb;                          /* NWSPS y KS4 encienden y apagan la S */
     r = flight_loop();
+    v3d_discard();                                          /* el resto (tunel de atraque, titulo) va directamente en la pantalla */
+    v3d_end();
+    v3d_sight_hook = 0;
     snd_music(0);
     if (r == FL_DOCK) dock_tunnel();                       /* entrada en la estacion */
     ships_spblb_hook = 0;
     view_set_native(0);
-    if (r != FL_DEATH && r != FL_QUIT) plat_mode(0);        /* atracado: modo 8 (tras la muerte viene el titulo, en modo 4) */
     return r;
 }

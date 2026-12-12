@@ -6,22 +6,22 @@ La LLM actúa como experta en Sinclair QL, Apple II, C y ensamblador de 6502 y 6
 
 **Detalle en `docs/`** (leer el que toque antes de trabajar en esa área):
 - `docs/HERRAMIENTAS.md` — instalar XTC68, herramientas Python de `tools/`, `c68_check`, imágenes `elite.img` (qltools) y `elite.mdv` (mdvtool), verificar contra el 6502.
-- `docs/HARDWARE_QL.md` — pantalla modos 4 y 8 (y cuándo se cambia), consola, `KEYROW`, joystick, `BEEP` por IPC, trap #3, disco y unidad del juego, `_envsetup`.
+- `docs/HARDWARE_QL.md` — pantalla (modo 8), texto (qltext), naves (ql3d y buffer de trabajo), sonido (IPC y PSG), consola, `KEYROW`, joystick, `BEEP` por IPC, trap #3, disco y unidad del juego, `_envsetup`.
 - `docs/HALLAZGOS.md` — comportamientos y fallos del original que se reproducen (acarreos de `DORND`, `LOIN`, `MT17`, láser, daños, TACTICS...). **Consultar antes de portar o tocar una rutina.**
 - `docs/DECISIONES.md` — rutinas «no necesarias», decisiones de diseño y mejoras propias retiradas (y cómo recuperarlas).
 - `docs/DECISIONES.md` incluye también la aritmética exacta de LL9 (`ship_exact`, `LL9_EXACT`: quita la «gelatina» de las naves al girar); `docs/OPTIMIZAR.md` — mediciones de FPS, perfil con sQLux y cambios de rendimiento; `docs/ESTRELLAS.md` — polvo estelar: algoritmo del original y versión propia (C y ensamblador); `docs/PLANETA.md` — dibujo del planeta (contorno, meridianos y cráter como poligonales; `arcs.c`, `ql_arcs.asm`, `ASM_ARCS`), medidas y límite; `docs/SIMULACION.md` — MVEIT, TIDY, TACTICS y HITCH: descripción funcional y versión propia (`sim.c`, `ql_sim.asm`; `SIM_NATIVE`, `ASM_SIM`).
 
 ## 1. Resumen
 
-- **Objetivo:** port de **Elite, versión Apple II (Firebird, 1985)** al **Sinclair QL** (68008 a 7,5 MHz, bus de 8 bits, sin FPU, ≤ 640 KB; **modo 8: 256×256, 8 colores; opcionalmente (opciones de la pausa, tecla M) título y vuelo en modo 4: 512×256, negro/rojo/verde/blanco**), en **C89** con **qcc (XTC68/c68)** y ensamblador `as68`. Versión de disco.
-- **Submódulo `QL_GamesAPI`** (`git submodule update --init`): `qltext` (todo el texto, `src/text.c`) y `qlsound` (QSound/PSG: efectos y la música del ordenador de atraque, `src/sound_psg.c`). Ver `docs/HARDWARE_QL.md`.
+- **Objetivo:** port de **Elite, versión Apple II (Firebird, 1985)** al **Sinclair QL** (68008 a 7,5 MHz, bus de 8 bits, sin FPU, ≤ 640 KB; **solo modo 8: 256×256, 8 colores**), en **C89** con **qcc (XTC68/c68)** y ensamblador `as68`. Versión de disco.
+- **Submódulo `QL_GamesAPI`** (`git submodule update --init`): `qltext` (todo el texto, `src/text.c`), `qlsound` (QSound/PSG: efectos y la música del ordenador de atraque, `src/sound_psg.c`) y `ql3d` (naves con caras rellenas: `src/ship3d.c` → cola de `src/view3d.c`, modelos `src/ships_ql3d.c` de `tools/gen_ql3d_ships.py`; LL9 y el modo 4 se quitaron, estado anterior en el tag `pre3d`). Ver `docs/HARDWARE_QL.md`.
 - **Referencias** (solo para verificar, no son parte del proyecto): `ref/moxon-appleII` (Mark Moxon; `1-source-files/main-sources/elite-source.asm`, rutinas con cabecera `;       Name: X`, y `elite-data.asm`; **sin licencia**: el código del port es propio y no copia sus comentarios), `ref/moxon-bbc-a`, `ref/TXTELITE.C` (Text Elite 1.5). Emuladores: QPC2, uQLx, sQLux. Juego original de Ian Bell y David Braben.
 - **Estrategia:** HAL para lo que depende del hardware (no se compara con el 6502); el resto se porta a C sin verificar cada rutina, anotándola en `tools/ported.txt` (de ahí sale `docs/INVENTARIO.md`); con el juego arrancando en el QL se verifica contra el emulador de 6502; después, profiling, paso a ensamblador y mejoras.
 
 ## 2. Cómo trabajar
 
-- Las herramientas usan las rutas por defecto de `ref/`; si la fuente está en otro sitio, `export ELITE_SRC=<ruta>/1-source-files/main-sources`. Sin la fuente funcionan todos los tests salvo los que comparan con el 6502 (`test_orig`, `test_trade`, `test_laser`, `test_missions`...) y `tools/inventory.py`.
-- **Línea base:** `make test_all` (y `make c68_check` si hay toolchain; con la fuente, `test_orig`, `test_trade`, `test_laser`, `test_damage`, `test_planet`, `test_equip`, `test_tactics`, `test_missions`) debe dar 0 fallos.
+- Las herramientas usan las rutas por defecto de `ref/`; si la fuente está en otro sitio, `export ELITE_SRC=<ruta>/1-source-files/main-sources`. Sin la fuente funcionan todos los tests salvo los que comparan con el 6502 (`test_trade`, `test_laser`, `test_missions`...) y `tools/inventory.py`.
+- **Línea base:** `make test_all` (y `make c68_check` si hay toolchain; con la fuente, `test_trade`, `test_laser`, `test_damage`, `test_planet`, `test_equip`, `test_tactics`, `test_missions`) debe dar 0 fallos.
 - **Compilar para el QL:** `make elite` (el `Makefile` pone `PATH`/`QLINC`/`QLLIB` si existe `/tmp/qlsdk`; si no, ver `docs/HERRAMIENTAS.md`). **Probar en el QL o emulador: `make elite.img`** → `build/elite.img` (montar como `flp1_`, `LRUN flp1_boot`). Todo lo generado va a `build/`.
 - **Entrega al final de cada paso:** `elite_ql_base.tar.gz` (código + tests + docs, incluido `docs/`, sin binarios), `CLAUDE.md`, `docs/INVENTARIO.md` y `data/`. Verificar el tar desempaquetándolo en un directorio limpio y pasando los tests.
 

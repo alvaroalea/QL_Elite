@@ -30,9 +30,7 @@ int main(int argc, char **argv)
     if (!f) return 2;
     while (fgets(line, sizeof line, f)) {
         if (line[0] == 'r') {
-            int m4 = 0;
-            sscanf(line + 2, "%d", &m4);
-            gfx_m4 = (u8)m4;
+            /* "r <m4>": el modo 4 ya no existe; solo se reinicia */
             memset(screen, 0, 32768);
             memset(arcs_state, 0, sizeof arcs_state);
         } else if (line[0] == 'f') {

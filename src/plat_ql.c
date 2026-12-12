@@ -72,7 +72,7 @@ void plat_init(void)
     short mode = -1, tv = -1;              /* -1 = leer el modo actual */
     mt_dmode(&mode, &tv);
     if (orig_mode < 0 && (mode == 0 || mode == 8)) orig_mode = mode;
-    mode = 8; tv = -1;                     /* las demos arrancan en modo 8, sin cambiar TV (el juego pide el modo 4 con plat_mode) */
+    mode = 8; tv = -1;                     /* modo 8, sin cambiar TV */
     mt_dmode(&mode, &tv);
     /* NOTA: escribir directo en $20000 puede requerir modo supervisor (trap #0) o SD.EXTOP */
 
@@ -85,18 +85,6 @@ void plat_init(void)
 #ifndef NOTICK
     if (!tick_up) { ql_tick_on(); tick_up = 1; last_tick = ql_ticks(); }
 #endif
-}
-
-/* Cambia el modo de pantalla (MT.DMODE: D1 = 0 es el modo 4 de 512 x 256 y 8 el modo 8; sin cambiar TV), vuelve a dejar la consola a pantalla
-   completa y borra la pantalla a negro. Un cambio al mismo modo no hace nada */
-void plat_mode(int m4)
-{
-    short mode = m4 ? 0 : 8, tv = -1;
-    if ((m4 ? 1 : 0) == (int)gfx_m4) return;
-    mt_dmode(&mode, &tv);
-    con_setup();
-    gfx_set_mode(m4);
-    gfx_clear(C_BLACK);
 }
 
 /* Espera de tecla para los demos: sin ella el runtime de c68 borra la pantalla al volver a QDOS.
@@ -219,7 +207,7 @@ void plat_shutdown(void)
     if (!con_up) return;                    /* idempotente: tambien lo llama atexit */
     con_up = 0;
     plat_flush_input();
-    if (orig_mode >= 0 && orig_mode != (gfx_m4 ? 0 : 8)) {      /* el modo con que arranco el usuario */
+    if (orig_mode >= 0 && orig_mode != 8) {      /* el modo con que arranco el usuario */
         short mode = orig_mode, tv = -1;
         mt_dmode(&mode, &tv);
         con_setup();

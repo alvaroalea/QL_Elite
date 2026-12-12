@@ -1,4 +1,5 @@
 #include "missions.h"
+#include "view3d.h"
 #include "lines.h"
 #include "detok.h"
 #include "state.h"
@@ -197,13 +198,14 @@ int debrief(void)
     return brp(15);
 }
 
-void (*mis_ll9_hook)(void) = ship_ll9;
+void (*mis_ll9_hook)(void) = ship_draw;
 void (*mis_mveit_hook)(void) = mveit;
 
 static void frame(void)                          /* LL9 y MVEIT del Constrictor de INWK */
 {
     if (!in_script) in_poll();
     mis_ll9_hook();
+    v3d_present();                               /* la nave se pinta con ql3d sobre el buffer de trabajo (view3d.c) */
     mis_mveit_hook();
 }
 
@@ -224,6 +226,7 @@ int brief(void)
     zxx0 = ship_bp_for(SHIPT_CONSTRICTOR);
     move_xsav = 0;
     ships_hooks();
+    v3d_begin();
     do {                                         /* BRL1: gira 64 vueltas */
         inwk[29] = 0x7F;
         inwk[30] = 0x7F;
@@ -241,6 +244,8 @@ int brief(void)
         frame();
         mcnt--;
     }
+    v3d_discard();
+    v3d_end();
     inwk[7]++;                                   /* BR2 */
     pas1();
     return brp(10);

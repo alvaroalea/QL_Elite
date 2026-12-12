@@ -56,8 +56,9 @@ void snd_death(void);
    PC (sin PSG: snd_psg_init devuelve 0). */
 #define SND_FX_TONE  0     /* tono fijo (c0) */
 #define SND_FX_SWEEP 1     /* barrido de tono de c0 a c1 (ciclos del 6502 por clic) */
-#define SND_FX_EXPL  2     /* explosion: ruido que se apaga y baja de c0 a c1 */
+#define SND_FX_EXPL  2     /* explosion: chasquido y retumbo de ruido que se apaga y se hace grave (duracion segun los clics) */
 #define SND_FX_NOISE 3     /* siseo (c0 corto) o bomba (c0 largo): ruido */
+#define SND_FX_LASER 4     /* propio: disparo ("pew"): tono que cae dos octavas deprisa y se apaga */
 int  snd_psg(void);                /* 1 si el sonido va por el PSG */
 void snd_music(int on);            /* musica del ordenador de atraque (el Danubio azul): 1 = sonando (si hay PSG y el sonido esta activo) */
 long snd_fx_ticks(int kind, long cycles, long clicks);   /* duracion en el PSG (cuadros de 20 ms) de un efecto */

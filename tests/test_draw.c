@@ -69,6 +69,7 @@ int main(int argc, char **argv)
             sscanf(p, "%d %d %d %d %d", &a[0], &a[1], &a[2], &a[3], &a[4]);
             for (i = 0; i < 4; i++) laser[i] = (u8)a[1 + i];
             chart_sight((u8)a[0]);
+            chart_sight_xor();                                 /* la mira se dibuja en la capa final */
         } else if (k == 2) {                                   /* N 2 a / N 4 0 */
             sscanf(p, "%d %d", &a[0], &a[1]);
             if (a[0] == 2) nlin2((u8)a[1]); else nlin4();

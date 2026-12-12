@@ -13,9 +13,11 @@
 #include "lines.h"
 #include "move.h"
 #include "sim.h"
+#include "view3d.h"
 
 u8 las, las2, lasct, lasx, lasy, dly;
 u8 combat_view_on = 1;
+static u8 las_shot = 0;                  /* propio: se ha disparado en este fotograma (los rayos se ven aunque LAS2 ya sea 0) */
 void (*combat_mess_hook)(u8 token) = 0;
 void (*combat_mess_off_hook)(void) = 0;
 
@@ -44,7 +46,7 @@ void combat_reset(void)
 }
 
 /* TTX66 pone LAS2 = 0: la vista se ha borrado y LASLI2 no debe volver a dibujar (XOR) unas lineas que ya no estan */
-void laser_forget(void) { las2 = 0; }
+void laser_forget(void) { las2 = 0; las_shot = 0; }
 
 /* DENGY: DEC ENERGY; si llega a 0 se queda en 1. Devuelve la bandera Z del DEC */
 u8 dengy(void)
@@ -63,18 +65,18 @@ u8 shd(u8 x)
     return x;
 }
 
-/* las: dos lineas desde (LASX, LASY) a (a, 2Y-1) y a (y, 2Y-1) con LL30 (= LOIN, XOR) */
-static void las_pair(u8 a, u8 y)
+/* LASLI2 del original dibuja (y, la segunda vez, borra) en XOR cuatro lineas desde (LASX, LASY) a x = 32, 48, 208 y 224 de la fila
+   2Y - 1. Aqui no se dibuja nada en el bucle: los rayos van en la capa final de view3d (laser_overlay), encima de las naves, como dos
+   triangulos rellenos (32..48 y 208..224). Con buffer de trabajo, el haz y el militar (que LASLI2 borra en el mismo fotograma en que
+   los dibuja) no se verian nunca: el original los muestra porque dibuja en la pantalla directamente. */
+void laser_overlay(void)
 {
-    loin_draw(lasx, lasy, a, 2 * VIEW_Y - 1, LASER_COL);
-    loin_draw(lasx, lasy, y, 2 * VIEW_Y - 1, LASER_COL);
-}
-
-void lasli2(void)
-{
-    if (!combat_view_on) return;         /* LDA QQ11; BNE RE1 */
-    las_pair(32, 224);
-    las_pair(48, 208);
+    int by = 2 * VIEW_Y - 1;
+    if ((las_shot || las2) && combat_view_on) {                 /* LDA QQ11; BNE RE1 */
+        v3d_wedge(lasx, lasy, 32, 48, by, LASER_COL);
+        v3d_wedge(lasx, lasy, 208, 224, by, LASER_COL);
+    }
+    las_shot = 0;
 }
 
 void lasli(void)
@@ -88,7 +90,7 @@ void lasli(void)
     em_rand_c = 0;
     gntmp = (u8)(gntmp + 8);                                    /* LDA GNTMP; ADC #8 (el ADC anterior no lleva) */
     dengy();
-    lasli2();
+    las_shot = combat_view_on;                                  /* JMP LASLI2: las lineas, en laser_overlay */
 }
 
 /* Parte 3 del bucle de vuelo (MA68): LAS = 0; si LASCT = 0, se pulsa el disparo, GNTMP < 242 y la vista tiene laser:
@@ -114,8 +116,7 @@ void laser_frame_end(void)
 {
     if (las2 == 0) return;
     if (lasct >= 8) return;
-    lasli2();
-    las2 = 0;
+    las2 = 0;                                                   /* JSR LASLI2 (las borra): ver laser_overlay */
 }
 
 /* MLOOP: el laser se enfria 1 por vuelta y LASCT baja de 2 en 2 (de 1 a 0 si es impar) */

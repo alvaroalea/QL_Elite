@@ -74,11 +74,6 @@ static void sight_cross(void)
 static void sight_x(u8 col)
 {
     int cx = 128, cy = view_cy, sx, sy, in = 10, iny = 6;
-    if (gfx_m4) {                                  /* modo 4 (negro, rojo, verde, blanco): azul -> blanco, cian -> rojo, verde;
-                                                      amarillo -> verde con los palos alargados hasta 4 puntos del centro */
-        if (col == C_CYAN) col = C_RED;
-        else if (col == C_YELLOW) { col = C_GREEN; in = 4; iny = 2; }
-    }
     for (sx = -1; sx <= 1; sx += 2)
         for (sy = -1; sy <= 1; sy += 2)
             loin_draw((u8)(cx + in * sx), (u8)(cy + iny * sy), (u8)(cx + 20 * sx), (u8)(cy + 12 * sy), col);
@@ -160,11 +155,13 @@ static u8 sight_want(u8 view, u8 *col)
     return 2;
 }
 
+/* La mira no forma parte de lo que se dibuja en el buffer de trabajo: aqui solo se decide su forma y su color, y chart_sight_xor (el
+   v3d_sight_hook de view3d, que pone flight.c, es chart_sight_layer) la dibuja encima de las naves justo antes de copiar el fotograma
+   a la pantalla, con su color solido, y la quita justo despues. chart_sight_xor es el SIGHT del original (en XOR), para las pruebas */
 void chart_sight(u8 view)                          /* tras borrar la vista */
 {
     u8 col = C_WHITE, sh = sight_want(view, &col);
     sight_shape = sh; sight_col = col;
-    if (sh) sight_draw(sh, col);
 }
 
 void chart_sight_forget(void) { sight_shape = 0; }   /* la vista se ha borrado: la mira ya no esta */
@@ -174,10 +171,35 @@ void chart_sight_update(u8 view)                   /* cada fotograma: si la S ca
     u8 col = C_WHITE, sh;
     roll_sample();
     sh = sight_want(view, &col);
-    if (sh == sight_shape && (sh == 0 || col == sight_col)) return;
-    if (sight_shape) sight_draw(sight_shape, sight_col);         /* XOR: borra la que habia */
     sight_shape = sh; sight_col = col;
-    if (sh) sight_draw(sh, col);
+}
+
+void chart_sight_xor(void) { if (sight_shape) sight_draw(sight_shape, sight_col); }
+
+/* La mira de la capa final, con lineas solidas (gfx_line sin XOR): view3d guarda antes lo que hay debajo (la caja) y lo devuelve tras la
+   copia. Los mismos puntos que SIGHT (sight_draw) en XOR: la cruz son los cuatro palos que dejan las dos cruces (de 11 a 20 puntos del
+   centro en x y de 13 a 24 en y en la vista nativa, x 6/5; en la del original, centro y = 63 y de 11 a 20), salvo que el palo derecho se
+   centra en x = 128 como el izquierdo (en el original va de 140 a 149 por el "+ 2" de TT15); el aspa, igual que sight_x */
+int chart_sight_layer(int draw, int *box)
+{
+    int cx = 128, cy = view_native ? view_cy : YHALF_VIEW - 5, y0 = view_native ? 13 : 11, y1 = view_native ? 24 : 20, sx, sy;
+    u8 c = sight_col;
+    if (!sight_shape) return 0;
+    if (!draw) {
+        box[0] = cx - 20; box[1] = cy - y1; box[2] = cx + 20; box[3] = cy + y1;
+        return 1;
+    }
+    if (sight_shape == 2) {
+        for (sx = -1; sx <= 1; sx += 2)
+            for (sy = -1; sy <= 1; sy += 2)
+                gfx_line(cx + 10 * sx, cy + 6 * sy, cx + 20 * sx, cy + 12 * sy, c, 0);
+        return 1;
+    }
+    gfx_line(cx - 20, cy, cx - 11, cy, c, 0);
+    gfx_line(cx + 11, cy, cx + 20, cy, c, 0);
+    gfx_line(cx, cy - y1, cx, cy - y0, c, 0);
+    gfx_line(cx, cy + y0, cx, cy + y1, c, 0);
+    return 1;
 }
 
 /* TT14: cruz del sistema actual y circulo del alcance de combustible */

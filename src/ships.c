@@ -3,6 +3,7 @@
 #include "move.h"
 #include "space.h"
 #include "ship3d.h"
+#include "view3d.h"
 #include "state.h"
 #include "emath.h"
 #include "ship_math.h"
@@ -158,14 +159,10 @@ void ships_clear(void)
     ships_slsp_reset();                                /* RES2: SLSP = LS% */
 }
 
-/* Borra las lineas dibujadas de la nave de la ranura n (monton de lineas) */
+/* La nave de la ranura n deja de figurar como dibujada (con ql3d las naves se pintan de nuevo en cada fotograma: no hay lineas que borrar) */
 static void erase_lines(int n)
 {
     u8 *p = state_slot(n);
-    if (!(p[I_STATE] & 0x08)) return;
-    zxx19 = heaps[n];
-    zlsnum = 1; zlsnum2 = heaps[n][0];
-    ship_lsclr();
     p[I_STATE] = (u8)(p[I_STATE] & 0xF7);
 }
 
@@ -463,7 +460,8 @@ void ships_escape(void)
     ships_hooks();
     do {
         mveit();
-        ship_ll9();
+        ship_draw();
+        v3d_present();                                   /* un fotograma por vuelta */
         inwk[32]--;
     } while (inwk[32] != 0);
     space_scan(ztype);                                   /* JSR SCAN: lo quita del radar */
@@ -517,14 +515,14 @@ static void planet_v(void)
     em_dvid3b(0, (u8)(inwk[6] | 1), inwk[7], inwk[8]);   /* DVID3B2 */
     if (zK[1] != 0) zK[0] = 248;
     if (ztype & 1) { sun_draw(); return; }
-    sun_col = gfx_m4 ? C_GREEN : C_BLUE;                 /* propio: el planeta siempre azul, verde en modo 4 (el original usa el COL que haya quedado) */
+    sun_col = C_BLUE;                                    /* propio: el planeta siempre azul (el original usa el COL que haya quedado) */
     if (view_native) { circle_update(); return; }        /* elipse: borra y dibuja solo si cambia el centro o el radio */
     circle_wpls2();                                      /* PL9: borra el circulo anterior y dibuja el nuevo */
     circle_draw();
     return;
 pl2:
     sun = ztype & 1;
-    sun_col = sun ? C_RED : (gfx_m4 ? C_GREEN : C_BLUE);   /* el borrado XOR debe usar el color con que se dibujo */
+    sun_col = sun ? C_RED : C_BLUE;                       /* el borrado XOR debe usar el color con que se dibujo */
     if (sun) sun_wpls(); else circle_wpls2();
 }
 
@@ -713,10 +711,9 @@ u8 ships_step(u8 view)
         plut(view);
         if (!(type & 0x80)) combat_hit();                /* HITCH y danos del laser (parte 11) */
 #ifdef DEBUG
-        if (ship_dbg_skip & 1) { if (!(ship_dbg_skip & 2) && !(type & 0x80)) ship_redraw_heap(); }   /* SHIFT-D: sin LL9 (la nave queda donde estaba) */
-        else
+        if (!(ship_dbg_skip & 1))                       /* SHIFT-D: sin ship_draw */
 #endif
-        ship_ll9();
+        ship_draw();
         sl[35] = inwk[35];
         if (!(type & 0x80) && combat_killed()) { ship_kill(n); continue; }       /* recogida o fin de la explosion: recompensa */
         if (!(type & 0x80) && !farof()) { /* cerca: sigue */ }

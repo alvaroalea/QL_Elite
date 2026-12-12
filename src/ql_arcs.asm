@@ -2,9 +2,8 @@
 ;   void ql_arcs_prep(long *blk)    0 tipo, 4 cx, 8 cy, 12 rx, 16 ry, 20 zK+1, 24 &inwk, 28 &em_sne, 32 &arcs_state, 36 &arcs_attab
 ;   void ql_arcs_commit(long *blk)  0 &arcs_state, 4 color, 8 pantalla
 ; Estado (palabras, arcs.h): 0 n0, 2 n1, 4 n2, 6 pn0, 8 pn1, 10 pn2, 12 color; pares (x, y): viejas k en 16 + 132 k, nuevas k en
-; 412 + 132 k (k = 0, 1 meridianos o crater, 2 contorno). En modo 8 los segmentos se dibujan con aline (abajo: argumentos en registros, mascara de
-; color calculada una vez, el punto final se excluye en el propio bucle); en modo 4, con _ql_line (conserva d2-d7 y a1-a6) y otra llamada
-; de un punto para quitar el final.
+; 412 + 132 k (k = 0, 1 meridianos o crater, 2 contorno). Los segmentos se dibujan con aline (abajo: argumentos en registros, mascara de
+; color calculada una vez, el punto final se excluye en el propio bucle).
 	.globl	_ql_arcs_prep
 	.globl	_ql_arcs_commit
 	.text
@@ -498,7 +497,7 @@ cp_cl:
 	rts
 
 ; segmento (d0, d1) - (d2, d3) en XOR sin su punto final, recortado a 0..255 x 0..159 (Cohen-Sutherland, divisiones hacia cero como
-; en C). Conserva d4-d7, a1 y a2. Con el segmento visible: _ql_line y, si el final no se recorto, _ql_line del punto final (lo quita)
+; en C). Conserva d4-d7, a1 y a2. Con el segmento visible: aline (con el punto final solo si se recorto)
 seg:
 	movem.l	d4-d7/a1-a2,-(sp)
 	cmp.l	#255,d0			; camino rapido (modo 8, los dos extremos dentro): aline sin el punto final
@@ -509,8 +508,6 @@ seg:
 	bhi	sg_slow
 	cmp.l	#159,d3
 	bhi	sg_slow
-	tst.b	_gfx_m4
-	bne	sg_slow
 	moveq	#0,d7
 	bsr	aline
 	movem.l	(sp)+,d4-d7/a1-a2
@@ -609,9 +606,7 @@ cl_s2:
 	move.l	d6,d5
 	bra	cl_loop
 cl_vis:
-	tst.b	_gfx_m4
-	bne	cl_m4
-	moveq	#1,d7			; modo 8: aline, con el punto final solo si se recorto
+	moveq	#1,d7			; aline, con el punto final solo si se recorto
 	cmp.w	(sp),d2
 	bne	cl_al
 	cmp.w	2(sp),d3
@@ -620,27 +615,6 @@ cl_vis:
 cl_al:
 	bsr	aline
 	bra	cl_out
-cl_m4:
-	move.l	a3,-(sp)
-	move.l	a4,-(sp)
-	move.l	d3,-(sp)
-	move.l	d2,-(sp)
-	move.l	d1,-(sp)
-	move.l	d0,-(sp)
-	jsr	_ql_line
-	lea	24(sp),sp
-	cmp.w	(sp),d2
-	bne	cl_out
-	cmp.w	2(sp),d3
-	bne	cl_out
-	move.l	a3,-(sp)
-	move.l	a4,-(sp)
-	move.l	d3,-(sp)
-	move.l	d2,-(sp)
-	move.l	d3,-(sp)
-	move.l	d2,-(sp)
-	jsr	_ql_line
-	lea	24(sp),sp
 cl_out:
 	addq.l	#4,sp
 	movem.l	(sp)+,d4-d7/a1-a2

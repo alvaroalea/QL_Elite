@@ -15,6 +15,8 @@ extern const unsigned char snd_danubio[];
 
 #define FX_MAX 80                                  /* cuadros (snd_fx_ticks no da mas) */
 #define FX_BYTES (21 + 3 * FX_MAX + 8)
+#define LAS_NOTE 47                                /* laser: nota final (si 4, ~494 Hz; nota 45 = la 440) */
+#define LAS_SPAN (24 * PSG_RES)                    /* y empieza dos octavas por encima (~2 kHz): desplazamiento <= 127 */
 
 static const psg_desc_t *dev = 0;
 static int up = 0;
@@ -64,7 +66,7 @@ static int pitch_idx(long cyc)
 void snd_psg_fx(int kind, long c0, long c1, long ticks)
 {
     u8 *b, *d;
-    int i0, i1, base, k, p, v, np, n, a;
+    int i0, i1, base, k, p, v, np, n, a, h;
     if (!up) return;
     b = (u8 *)fxl[fxi];
     fxi ^= 1;
@@ -72,18 +74,31 @@ void snd_psg_fx(int kind, long c0, long c1, long ticks)
     i0 = pitch_idx(c0);
     i1 = pitch_idx(c1);
     base = (i0 < i1 ? i0 : i1) / PSG_RES;          /* nota; el resto va en el desplazamiento de cada cuadro (siempre >= 0) */
+    if (kind == SND_FX_LASER) base = LAS_NOTE;
 
     b[0] = 'P'; b[1] = 'S'; b[2] = 'G'; b[3] = '1';
-    b[4] = 1; b[5] = PSG_RES; b[6] = (u8)(kind >= SND_FX_EXPL ? PSG_F_NOISE : 0); b[7] = 50;
+    b[4] = 1; b[5] = PSG_RES; b[6] = (u8)(kind == SND_FX_EXPL || kind == SND_FX_NOISE ? PSG_F_NOISE : 0); b[7] = 50;
     b[14] = 0; b[15] = 16;                         /* tabla de instrumentos: uno, en 18 */
     b[16] = 0; b[17] = 18;
     b[18] = (u8)(3 * n); b[19] = 0; b[20] = 0;     /* dlen, sin bucle */
     d = b + 21;
     for (k = 0; k < n; k++) {
-        if (kind == SND_FX_EXPL) {                 /* ruido que se apaga y se hace mas grave */
-            v = 15 - 14 * k / n;
-            np = 6 + 25 * k / n;
+        if (kind == SND_FX_EXPL) {                 /* chasquido (2 cuadros de ruido agudo), retumbo a todo volumen hasta 1/5 y cola que se
+                                                      apaga (el volumen del AY es logaritmico: bajar un paso por igual es una caida
+                                                      exponencial, la de un sonido que se extingue) mientras el ruido se hace grave */
+            h = n / 5;
+            if (k == 0) { v = 15; np = 1; }
+            else if (k == 1) { v = 15; np = 4; }
+            else {
+                v = (k <= h) ? 15 : 15 - 14 * (k - h) / (n - h);
+                np = 8 + 23 * k / n;
+            }
             *d++ = (u8)(PSG_E_NOISE | PSG_E_EXT | v); *d++ = PSG_X_NOISE; *d++ = (u8)np;
+        } else if (kind == SND_FX_LASER) {         /* "pew": de LAS_NOTE + 24 semitonos a LAS_NOTE; la caida en semitonos va como
+                                                      (1 - t)^2 (deprisa al principio) y el volumen se apaga hacia el final */
+            p = LAS_SPAN * (n - 1 - k) * (n - 1 - k) / ((n - 1) * (n - 1));
+            v = 15 - 10 * k * k / ((n - 1) * (n - 1));
+            *d++ = (u8)(PSG_E_TONE | PSG_E_EXT | v); *d++ = PSG_X_PITCH; *d++ = (u8)p;
         } else if (kind == SND_FX_NOISE) {         /* siseo (agudo) o bomba (grave); se apaga en el ultimo tercio */
             v = (3 * k < 2 * n) ? 12 : 12 - 3 * (3 * k - 2 * n) * 4 / n;
             if (v < 1) v = 1;

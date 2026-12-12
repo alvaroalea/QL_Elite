@@ -89,6 +89,6 @@ void shipview_draw16(u8 type, int x, int y, long z, int ay, int ax, u8 *heap, u8
     zxx19 = heap;
     if (fresh) zxx19[0] = 0;                         /* sin esto el monton conserva las lineas viejas y LL9 las borra (XOR) */
     zinf = slot;
-    ship_ll9();
+    ship_draw();
     slot[I_STATE] = inwk[I_STATE];
 }

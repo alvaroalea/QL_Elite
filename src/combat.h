@@ -7,7 +7,7 @@
 #define COMBAT_H
 #include "platform.h"
 
-#define LASER_COL C_WHITE                /* el original no fija color (el "LDA #RED" de LASLI2 esta comentado) */
+#define LASER_COL C_RED                  /* propio: el original no fija color (el "LDA #RED" de LASLI2 esta comentado: blanco) */
 #define MESS_CASH 0                      /* MESS #0: dinero actual y " CR" */
 #define MESS_RIGHT_ON 101                /* MESS #101: "RIGHT ON COMMANDER!" */
 #define MESS_DLY 20                      /* fotogramas que dura un mensaje en vuelo */
@@ -17,7 +17,7 @@ extern u8 las2;                          /* LAS2: potencia del ultimo disparo; !
 extern u8 lasct;                         /* LASCT: cuenta del pulso (0 = puede disparar; 0 siempre con haz y militar) */
 extern u8 lasx, lasy;                    /* LASX, LASY: vertice de las lineas del laser */
 extern u8 dly;                           /* DLY: fotogramas que le quedan al mensaje en vuelo (0 = ninguno) */
-extern u8 combat_view_on;                /* QQ11 = 0: estamos en una vista del espacio (LASLI2 dibuja) */
+extern u8 combat_view_on;                /* QQ11 = 0: estamos en una vista del espacio (hay rayos del laser) */
 
 extern void (*combat_mess_hook)(u8 token);   /* pinta el mensaje (flight.c); NULL = no se pinta */
 extern void (*combat_mess_off_hook)(void);   /* borra el mensaje cuando DLY llega a 0 */
@@ -25,8 +25,9 @@ extern void (*combat_mess_off_hook)(void);   /* borra el mensaje cuando DLY lleg
 void combat_reset(void);                 /* al despegar tras atracar (DOENTRY/RES2): energia, escudos y laser a punto */
 void laser_forget(void);                 /* TTX66: se ha borrado la vista, las lineas del laser ya no estan */
 void laser_fire(u8 view, u8 fire);       /* parte 3 (MA68): LAS = 0 y, si se puede, dispara (LASNOISE + LASLI) */
-void lasli(void);                        /* LASLI: vertice nuevo, calienta el laser, gasta energia, dibuja */
-void lasli2(void);                       /* LASLI2: vuelve a dibujar las mismas lineas (las borra, XOR) */
+void lasli(void);                        /* LASLI: vertice nuevo, calienta el laser, gasta energia; los rayos, en laser_overlay */
+void laser_overlay(void);                /* propio (LASLI2): una vez por fotograma antes de v3d_present: los rayos del laser (si se
+                                            ha disparado o sigue el pulso) a la capa final de view3d, encima de las naves */
 void laser_frame_end(void);              /* parte 16 (MA23): fin de un pulso */
 void laser_cool(void);                   /* MLOOP: GNTMP - 1 y LASCT - 2 (o - 1) */
 u8   hitch(void);                        /* HITCH: 1 (acarreo) si la nave de INWK esta en la mira */

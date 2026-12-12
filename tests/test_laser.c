@@ -77,8 +77,7 @@ int main(void)
             lasli();
             check(lasx == atoi(tok[5]) && lasy == atoi(tok[6]) && gntmp == atoi(tok[7]) && energy == atoi(tok[8]) &&
                   memcmp(em_rand, r2, 4) == 0, "LASLI");
-            lasli2();
-            { long i; int clean = 1; for (i = 0; i < 32768L; i++) if (screen[i]) { clean = 0; break; } check(clean, "LASLI2 borra"); }
+            { long i; int clean = 1; for (i = 0; i < 32768L; i++) if (screen[i]) { clean = 0; break; } check(clean, "LASLI no dibuja (los rayos van en la capa final)"); }
             cnt[2]++;
             break; }
         case 'F': {

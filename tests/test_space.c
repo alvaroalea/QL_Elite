@@ -257,20 +257,20 @@ int main(void)
     /* mira del laser: solo si la vista tiene laser; color segun el tipo */
     game_new();
     gfx_clear(C_BLACK);
-    chart_sight(1);
+    chart_sight(1); chart_sight_xor();                 /* la mira se dibuja en la capa final de view3d */
     {
         int lit = 0;
         for (j = 0; j < 32768L; j++) if (screen[j]) lit++;
         check(lit == 0, "mira: sin laser en la vista trasera no se dibuja nada");
     }
-    chart_sight(0);
+    chart_sight(0); chart_sight_xor();
     {
         int lit = 0, blue = 0;
         for (j = 0; j < 32768L; j++) if (screen[j]) lit++;
         check(lit > 0, "mira: el laser de pulsos de la vista frontal dibuja la mira");
         blue = (gfx_get(112, 63) == C_BLUE) && (gfx_get(128, 63) == C_BLACK);
         check(blue, "mira: dos cruces concentricas en (128, 63): el brazo largo azul y el centro vacio (XOR)");
-        gfx_clear(C_BLACK); chart_sight(0); chart_sight(0);
+        gfx_clear(C_BLACK); chart_sight(0); chart_sight_xor(); chart_sight_xor();
         lit = 0;
         for (j = 0; j < 32768L; j++) if (screen[j]) lit++;
         check(lit == 0, "mira: dibujarla dos veces la borra (XOR)");
