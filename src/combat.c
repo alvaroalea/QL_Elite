@@ -103,7 +103,7 @@ void laser_fire(u8 view, u8 fire)
     l = laser[view & 3];
     if (!l) return;
     las = las2 = (u8)(l & 0x7F);
-    snd_lasnoise();
+    snd_laser_fire(l);                           /* LASNOISE (con PSG, el del ST: nada con haz y militar, que suenan seguidos) */
     lasli();
     lasct = (u8)((l & 0x80) ? 0 : (l & 0xFA));
 }

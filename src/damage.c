@@ -66,7 +66,7 @@ u8 oops(u8 t, u8 c)
     s = (unsigned)a + energy;                    /* OO3: ADC ENERGY con C = 0 */
     energy = (u8)s;
     if (energy == 0 || s <= 255) { player_dead = 1; return 1; }    /* BEQ -> DEATH; BCS no tomado -> DEATH */
-    snd_exno3();
+    snd_ouch();                                  /* EXNO3 (con PSG, FX_SHIELDS del ST) */
     em_rand_c = 1;                               /* el BCS tomado deja C = 1 para el DORND de OUCH (EXNO3 no lo toca en la prueba) */
     ouch();
     return 0;
@@ -106,6 +106,7 @@ int combat_collide(void)
     qq20[y] = (u8)s;
     mess((u8)(y + MESS_GOOD + (s >> 8)));        /* TYA; ADC #208 con el acarreo de la suma */
     inwk[I_NEWB] = (u8)(inwk[I_NEWB] | 0x80);   /* recogida: se quita en la parte 12 */
+    snd_cargo();                                 /* propio con PSG: FX_CARGO del ST */
     return COL_NONE;
 
 isdk:
@@ -119,7 +120,7 @@ ma62:
     if (zDELTA >= 5) { player_dead = 1; return COL_DEATH; }
     zDELTA = 1;                                  /* MA67: frenazo y abolladura de 5 */
     if (oops(5, 0)) return COL_DEATH;            /* el CMP #5 dejo C = 0 */
-    snd_exno3();
+    snd_ouch();                                  /* EXNO3 (con PSG, FX_SHIELDS del ST) */
     return COL_NONE;
 ma58:
     inwk[31] = (u8)(inwk[31] | 0x80);            /* la otra nave se destruye */

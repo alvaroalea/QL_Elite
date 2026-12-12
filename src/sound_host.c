@@ -16,6 +16,9 @@ int snd_ipc(const u8 *blk, int len)
 
 /* Sin PSG en el PC: los efectos siguen por el IPC simulado y no hay musica */
 int  snd_psg_init(void) { return 0; }
-void snd_psg_fx(int kind, long c0, long c1, long ticks) { (void)kind; (void)c0; (void)c1; (void)ticks; }
+void snd_psg_st(int id) { (void)id; }
+int  snd_psg_busy(void) { return 0; }
+void snd_psg_engine(long per, int attack) { (void)per; (void)attack; }
 void snd_psg_off(void) { }
+unsigned long snd_psg_ticks(void) { return 0; }
 void snd_psg_music(int on) { (void)on; }

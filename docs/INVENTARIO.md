@@ -506,18 +506,18 @@ Columnas: *Portadas* = verificadas + no verificables + pendientes de verificar (
 
 | Rutina | Resumen | Estado | C | Nota |
 |---|---|---|---|---|
-| BELL | Make a standard system beep | no-verificable | `snd_bell` | CHPR(7): el pitido de la consola del Apple II; el sonido sale por el BEEP del QL (propio) |
-| EXNO | Make the sound of a laser strike on another ship | verificada | `snd_exno` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): SOEXPL con Y = 15 |
-| BOOP | Make a long, low beep | verificada | `snd_boop` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): no gasta DORND; el sonido es propio |
-| SOHISS | Make the sound of a launch from the station, hyperspace or missile | verificada | `snd_sohiss` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): Y DORND (256 si Y = 0) solo con el sonido activo, con la cadena de acarreos de DORND; el sonido es propio |
-| EXNO3 | Make the sound of a collision, or an exploding cargo canister or | verificada | `snd_exno3` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): SOEXPL con Y = 40 |
-| SOEXPL | Make an explosion sound | verificada | `snd_soexpl` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): Y DORND (256 si Y = 0) solo con el sonido activo; el sonido es propio |
-| BEEP | Make a short, high beep | verificada | `snd_beep` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): no gasta DORND ni toca RAND; el sonido es propio |
-| SOBEEP | Make a beep | verificada | `snd_sobeep` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): no gasta DORND; el tono es la traduccion de los ciclos del bucle (propia) |
-| SOBLIP | Make the sound of the hyperspace drive being engaged, or the sound | verificada | `snd_soblip` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): no gasta DORND; el barrido es la traduccion de los ciclos (propia) |
-| LASNOISE | Make the sound of our laser firing or the sound of us being hit by | verificada | `snd_lasnoise` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): no gasta DORND; el barrido es propio |
+| BELL | Make a standard system beep | no-verificable | `snd_bell` | CHPR(7): el pitido de la consola del Apple II; el sonido sale por el BEEP del QL (propio); con PSG, FX_KEYCLICK del ST |
+| EXNO | Make the sound of a laser strike on another ship | verificada | `snd_exno` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): SOEXPL con Y = 15; con PSG suena el efecto del Atari ST (docs/HARDWARE_QL.md) |
+| BOOP | Make a long, low beep | verificada | `snd_boop` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): no gasta DORND; el sonido es propio; con PSG suena el efecto del Atari ST (docs/HARDWARE_QL.md) |
+| SOHISS | Make the sound of a launch from the station, hyperspace or missile | verificada | `snd_sohiss` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): Y DORND (256 si Y = 0) solo con el sonido activo, con la cadena de acarreos de DORND; el sonido es propio; con PSG suena el efecto del Atari ST (docs/HARDWARE_QL.md) |
+| EXNO3 | Make the sound of a collision, or an exploding cargo canister or | verificada | `snd_exno3` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): SOEXPL con Y = 40; con PSG suena el efecto del Atari ST (docs/HARDWARE_QL.md) |
+| SOEXPL | Make an explosion sound | verificada | `snd_soexpl` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): Y DORND (256 si Y = 0) solo con el sonido activo; el sonido es propio; con PSG suena el efecto del Atari ST (docs/HARDWARE_QL.md) |
+| BEEP | Make a short, high beep | verificada | `snd_beep` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): no gasta DORND ni toca RAND; el sonido es propio; con PSG suena el efecto del Atari ST (docs/HARDWARE_QL.md) |
+| SOBEEP | Make a beep | verificada | `snd_sobeep` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): no gasta DORND; el tono es la traduccion de los ciclos del bucle (propia); con PSG suena el efecto del Atari ST (docs/HARDWARE_QL.md) |
+| SOBLIP | Make the sound of the hyperspace drive being engaged, or the sound | verificada | `snd_soblip` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): no gasta DORND; el barrido es la traduccion de los ciclos (propia); con PSG suena el efecto del Atari ST (docs/HARDWARE_QL.md) |
+| LASNOISE | Make the sound of our laser firing or the sound of us being hit by | verificada | `snd_lasnoise` | make test_soundorig (3.000 casos, DNOIZ/RAND/acarreo al azar): no gasta DORND; el barrido es propio; con PSG suena el efecto del Atari ST (docs/HARDWARE_QL.md) |
 | LASNOISE2 | An unused routine that makes a different laser sound | no-necesaria |  | sin uso en el original |
-| SOBOMB | Make the sound of an energy bomb going off | verificada | `snd_sobomb` | make test_draw (los 25 DORND con el sonido activo, a traves de BOMBEFF2); el sonido es propio; tambien make test_soundorig |
+| SOBOMB | Make the sound of an energy bomb going off | verificada | `snd_sobomb` | make test_draw (los 25 DORND con el sonido activo, a traves de BOMBEFF2); el sonido es propio; tambien make test_soundorig; con PSG suena el efecto del Atari ST (docs/HARDWARE_QL.md) |
 | CLICK | Toggle the state of the speaker (i.e. move it in or out) to make a | no-necesaria |  | conmutacion directa del altavoz del Apple II; el sonido sale por el IPC del QL (sound.c) |
 
 ## Stardust (7 portadas de 7)

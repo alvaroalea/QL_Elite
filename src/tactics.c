@@ -214,7 +214,7 @@ ta3l:
     if (oops((u8)(a >> 1), (u8)(a & 1))) return; /* LSR A; JSR OOPS: nos da */
     inwk[28]--;
     if (ecma) return;                            /* BNE TA9-1 (RTS) */
-    snd_lasnoise();
+    snd_laser_hit_us();                          /* LASNOISE (con PSG, FX_SHIELDS del ST) */
 ta4:
     ta4();
 }

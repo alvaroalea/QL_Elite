@@ -65,7 +65,7 @@ endif
 GAME = src/main.c src/app.c src/menu.c src/chart.c src/sun.c src/arcs.c src/dash.c src/space.c src/stars.c src/ships.c src/combat.c src/damage.c src/equip.c src/dockit.c src/tactics.c src/move.c src/flight.c src/encounters.c src/missions.c src/detok.c src/config.c src/input.c src/game.c src/cmdr.c src/save.c src/shipview.c src/ship3d.c src/shipdata.c src/ship_math.c src/state.c src/emath.c src/lines.c src/gfx.c src/text.c $(QT_SRC) src/universe.c src/keys.c src/sound.c src/sim.c
 
 # El ejecutable QDOS "elite" (qcc anade el trailer XTcc con el dataspace; qltools lo usa para marcarlo ejecutable)
-GAME_QL = $(GAME) src/keys_ql.c src/sound_ql.c src/sound_psg.c src/danubio.c $(PSG_SRC) $(PSG_DIR)/src/psg_irq.s src/plat_ql.c src/ql_ipc.asm src/ql_line.asm src/ql_ell.asm src/ql_ll9.asm src/ql_lltab.asm src/ql_ellrows.asm src/ql_dust.asm src/ql_sim.asm src/ql_arcs.asm $(if $(ASM_TEXT),$(QT_DIR)/asm/qltext_asm.s)
+GAME_QL = $(GAME) src/keys_ql.c src/sound_ql.c src/sound_psg.c src/sfx_st.c src/danubio.c $(PSG_SRC) $(PSG_DIR)/src/psg_irq.s src/plat_ql.c src/ql_ipc.asm src/ql_line.asm src/ql_ell.asm src/ql_ll9.asm src/ql_lltab.asm src/ql_ellrows.asm src/ql_dust.asm src/ql_sim.asm src/ql_arcs.asm $(if $(ASM_TEXT),$(QT_DIR)/asm/qltext_asm.s)
 $(BUILD)/elite: $(GAME_QL) $(wildcard src/*.h) Makefile
 	mkdir -p $(BUILD)
 	qcc -O $(VERDEF) $(ASMDEF) -Isrc $(QT_INC) $(PSG_INC) $(QT_QL) -I/usr/local/share/qdos/include -o $@ $(GAME_QL) -lm
@@ -144,7 +144,7 @@ ql_keys:
 	qcc -O -Isrc $(QT_INC) $(QT_QL) -I/usr/local/share/qdos/include -o $(BUILD)/keys_ql src/demo_keys.c src/gfx.c src/text.c $(QT_SRC) src/keys.c src/keys_ql.c src/plat_ql.c src/ql_ipc.asm
 ql_sound:
 	mkdir -p $(BUILD)
-	qcc -O -Isrc $(QT_INC) $(QT_QL) $(PSG_INC) -I/usr/local/share/qdos/include -o $(BUILD)/sound_ql src/demo_sound.c src/gfx.c src/text.c $(QT_SRC) src/keys.c src/keys_ql.c src/sound.c src/sound_ql.c src/sound_psg.c src/danubio.c $(PSG_SRC) $(PSG_DIR)/src/psg_irq.s src/plat_ql.c src/ql_ipc.asm
+	qcc -O -Isrc $(QT_INC) $(QT_QL) $(PSG_INC) -I/usr/local/share/qdos/include -o $(BUILD)/sound_ql src/demo_sound.c src/gfx.c src/text.c $(QT_SRC) src/keys.c src/keys_ql.c src/sound.c src/sound_ql.c src/sound_psg.c src/sfx_st.c src/danubio.c $(PSG_SRC) $(PSG_DIR)/src/psg_irq.s src/plat_ql.c src/ql_ipc.asm
 ql_universe:
 	mkdir -p $(BUILD)
 	qcc -O -Isrc $(QT_INC) $(QT_QL) -I/usr/local/share/qdos/include -o $(BUILD)/universe_ql src/demo_universe.c src/gfx.c src/text.c $(QT_SRC) src/universe.c src/emath.c src/lines.c src/plat_ql.c src/ql_ipc.asm
@@ -202,7 +202,7 @@ clean:
 
 # ==== 4. Pruebas ==========================================================================================
 
-test_all: test test_keys test_sound test_universe test_save test_game test_shipview test_space test_dashpng test_bres test_lineasm test_ellipse test_nativeview test_arcs test_ellasm test_dust test_ll9asm test_ll9prec test_ellrows test_ellrowsasm test_putsasm test_mode4asm test_dustasm test_sim test_simasm test_arcsasm
+test_all: test test_keys test_sound test_universe test_save test_game test_shipview test_space test_dashpng test_bres test_lineasm test_ellipse test_nativeview test_arcs test_ellasm test_dust test_ll9asm test_ll9prec test_ellrows test_ellrowsasm test_putsasm test_mode4asm test_dustasm test_sim test_simasm test_arcsasm test_st_sfx
 
 # Compara el codigo de c68 (-int=16 -O) con el del PC bajo qemu (necesita c68, gcc-m68k-linux-gnu y qemu-user; ver tools/c68_check/run.sh)
 c68_check:
@@ -310,6 +310,14 @@ test_sim:
 	./tests/test_sim
 test_simasm: test_sim
 	python3 tools/test_simasm.py 300
+
+# Efectos del Atari ST (tools/gen_st_sfx.py -> src/sfx_st.c) y Danubio azul del ST (tools/gen_danubio.py -> src/danubio.c, necesita la
+# fuente del ST en $$ELITE_ST_SRC o ~/src/elite-source-code-atarist/src_atari/asm) tocados con el player de qlsound contra el driver del ST
+test_st_sfx:
+	python3 tools/gen_st_sfx.py
+	-python3 tools/gen_danubio.py
+	gcc -std=c89 -pedantic -Wall -O2 -Isrc $(PSG_INC) -o tests/test_st_sfx tests/test_st_sfx.c src/sfx_st.c src/danubio.c $(PSG_SRC)
+	./tests/test_st_sfx
 
 # ql_arcs.asm (meridianos y crater) con ql_line.asm, ejecutados con tools/m68k_mini.py, contra arcs.c (tests/arcs_dump), byte a byte
 test_arcsasm:
@@ -510,4 +518,4 @@ test_arith:
 	./tests/test_arith
 
 
-.PHONY: test_starsnew test_dustasm test_sim test_simasm test_arcsasm elite elite.img elite.mdv disk qltools mdvtool ql ql_keys ql_bench test_putsasm ql_sound ql_universe ql_ship dash_png dash_from_png dash_file host host_demo_keys host_demo_universe host_demo_ship host_game clean test_all c68_check test_bres test_lineasm test_ellipse test_nativeview test_arcs test_ellasm test_dust test_panel
+.PHONY: test_st_sfx test_starsnew test_dustasm test_sim test_simasm test_arcsasm elite elite.img elite.mdv disk qltools mdvtool ql ql_keys ql_bench test_putsasm ql_sound ql_universe ql_ship dash_png dash_from_png dash_file host host_demo_keys host_demo_universe host_demo_ship host_game clean test_all c68_check test_bres test_lineasm test_ellipse test_nativeview test_arcs test_ellasm test_dust test_panel

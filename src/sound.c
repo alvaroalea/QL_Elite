@@ -1,4 +1,5 @@
 #include "sound.h"
+#include "sfx_st.h"
 
 /* Apple II: CPU a 1.0205 MHz; cada clic invierte el altavoz, asi que frecuencia = 1.0205e6 / (2 * ciclos_por_clic).
    QL (8049 del IPC, 22.917 pasos por segundo; sQLux, que modela el protocolo real): medio periodo = (pitch - 1 + 10,6) pasos, es decir
@@ -41,35 +42,88 @@ void snd_init(void) { enabled = 1; clock_ms = 0; busy_until = 0; busy_prio = 0; 
 int snd_enabled(void) { return enabled; }
 int snd_psg(void) { return psg_on; }
 
+/* ---- PSG: efectos del Atari ST ----
+   El ST reparte sus efectos entre tres canales; aqui solo hay uno (el C: qlsound deja A y B a la musica), asi que cada efecto lleva una
+   prioridad y unos cuadros en los que nada de menos prioridad lo corta (decision propia: luego cualquiera puede). Los que se piden
+   muchas veces seguidas (ECM, hiperespacio, despegue) no vuelven a empezar mientras suenan. Mientras suena la musica (y mientras se
+   apaga) no hay efectos, como en el ST. Los tiempos van por el reloj de 50 Hz (snd_psg_ticks). */
+static int st_cur = -1, st_prio = 0, st_alt = 0;
+static unsigned long st_until = 0, fade_end = 0;
+static int fading = 0;
+static int cont_cur = 0, cont_speed = 0;          /* sonido continuo que suena: 0, ST_BEAM, ST_MIL, ST_ENGINE o ST_RCS */
+#define ST_BEAM 1
+#define ST_MIL 2
+#define ST_ENGINE 3
+#define ST_RCS 4
+
+static int music_quiet(void)                      /* 1 si la musica (o su fundido) no deja sonar efectos */
+{
+    if (music_on) return 0;
+    if (fading && snd_psg_ticks() - fade_end < 0x80000000UL) { fading = 0; snd_psg_music(-1); }
+    return !fading;
+}
+
+static void st_fx(int id, int prio, int protect, int once)
+{
+    unsigned long now;
+    if (!enabled || !psg_on || !music_quiet()) return;
+    now = snd_psg_ticks();
+    if (once && st_cur == id && snd_psg_busy()) return;
+    if (st_cur >= 0 && now - st_until >= 0x80000000UL && prio < st_prio && snd_psg_busy()) return;   /* now < st_until */
+    if (id == SFX_ST_EXPLOSION) { id += st_alt; st_alt ^= 1; }                 /* dos series de ruido, alternas */
+    st_cur = id; st_prio = prio; st_until = now + (unsigned long)protect;
+    cont_cur = 0;
+    snd_psg_st(id);
+}
+
 void snd_music(int on)
 {
     on = (on && enabled && psg_on) ? 1 : 0;
     if (on == music_on) return;
     music_on = on;
-    snd_psg_music(on);
+    snd_cont_stop();
+    if (on) { fading = 0; st_cur = -1; cont_cur = 0; snd_psg_music(1); return; }
+    if (!enabled) { fading = 0; snd_psg_music(-1); return; }
+    fading = 1; fade_end = snd_psg_ticks() + 8 * 15;  /* START_FADE: un paso de volumen cada 15 cuadros (8 pasos: la musica va a 8) */
+    snd_psg_music(0);
 }
 
-/* Duracion de un efecto en el PSG. Los del original duran lo que sus clics (muchos, menos de un cuadro de 20 ms): con un minimo de 2
-   cuadros; las explosiones y el ruido, algo mas largos que en el Apple II (decision propia: un PSG suena mejor con un ruido que se apaga) */
-long snd_fx_ticks(int kind, long cycles, long clicks)
+void snd_laser_fire(u8 laser)
 {
-    long t = (clicks * cycles / 1020L + 10) / 20;           /* ms a 1,0205 MHz -> cuadros */
-    if (kind == SND_FX_EXPL) t = 8 + clicks / 6;
-    else if (kind == SND_FX_NOISE && t < 6) t = 6;
-    if (t < 2) t = 2;
-    if (t > 80) t = 80;
-    return t;
+    if (psg_on) { if (!(laser & 0x80)) st_fx(SFX_ST_LASER, 2, 16, 0); return; }
+    snd_lasnoise();
 }
 
-/* Efecto por el PSG con las mismas prioridades que el BEEP */
-static void psg_fx(int kind, long c0, long c1, long clicks, int prio)
+void snd_laser_hit_us(void) { if (psg_on) st_fx(SFX_ST_SHIELDS, 4, 24, 0); else snd_lasnoise(); }
+void snd_cargo(void) { st_fx(SFX_ST_CARGO, 3, 29, 0); }
+void snd_jump(void) { st_fx(SFX_ST_SPACEJUMP, 6, 165, 1); }
+
+void snd_cont_stop(void)
 {
-    long t = snd_fx_ticks(kind, (c0 + c1) / 2, clicks);
-    if (!enabled) return;
-    if (clock_ms < busy_until && prio < busy_prio) return;
-    busy_until = clock_ms + t * 20;
-    busy_prio = prio;
-    snd_psg_fx(kind, c0, c1, t);
+    if (cont_cur && psg_on) snd_psg_off();
+    cont_cur = 0;
+}
+
+/* UPDATE_BEAM_SOUND, UPDATE_ENGINE_SOUND y UPDATE_RCS_SOUND del ST: con prioridad (haz, motor, propulsores) y solo si no suena un
+   efecto. El motor: periodo 1920 - 960 * velocidad / 40 (de 65 a 130 Hz) */
+void snd_flight_cont(int beam, int speed, int rcs)
+{
+    int want;
+    long per;
+    if (!psg_on) return;
+    if (!enabled || !music_quiet()) { cont_cur = 0; return; }
+    if (!cont_cur && snd_psg_busy()) return;                        /* suena un efecto */
+    want = beam == 3 ? ST_MIL : beam ? ST_BEAM : speed >= 0 ? ST_ENGINE : rcs ? ST_RCS : 0;
+    if (!want) { snd_cont_stop(); return; }
+    if (want == cont_cur && (want != ST_ENGINE || speed == cont_speed)) return;
+    if (want == ST_ENGINE) {
+        if (speed > 40) speed = 40;
+        per = 1920L - 960L * speed / 40;
+        snd_psg_engine(per, cont_cur != ST_ENGINE);                 /* si ya sonaba, sin volver a subir el volumen */
+        cont_speed = speed;
+    } else snd_psg_st(want == ST_BEAM ? SFX_ST_BEAM : want == ST_MIL ? SFX_ST_MILITARY : SFX_ST_RCS);
+    st_cur = -1;
+    cont_cur = want;
 }
 
 void snd_off(void)
@@ -79,6 +133,7 @@ void snd_off(void)
     blk[6] = 1;                                  /* respuesta %01 = ninguna (con 0 = %00, MT.IPCOM leia 4 bits que el 8049 no envia) */
     if (psg_on) snd_psg_off(); else snd_ipc(blk, 7);
     busy_until = 0; busy_prio = 0;
+    st_cur = -1; cont_cur = 0;
 }
 
 void snd_enable(int on)
@@ -160,7 +215,7 @@ static void noise(long lo, long hi, long units, int prio)
 void snd_sobeep(int x, int y)
 {
     long cyc = 5L * x + 11;
-    if (psg_on) { psg_fx(SND_FX_TONE, cyc, cyc, y ? y : 256, SND_P_UI); return; }
+    if (psg_on) { st_fx(SFX_ST_LOCKED, 1, 9, 0); return; }
     tone(snd_pitch_from_cycles(cyc), snd_units_from(y ? y : 256, cyc), SND_P_UI);
 }
 
@@ -171,7 +226,10 @@ void snd_soblip(int x, int y)
     if (t0 < 1) t0 = 1;
     if (t1 < 1) t1 = 1;
     c0 = 7 * t0 + 14; c1 = 7 * t1 + 14;
-    if (psg_on) { psg_fx(SND_FX_SWEEP, c0, c1, y, SND_P_BLIP); return; }
+    if (psg_on) {                                /* ECM (y = 20) o hiperespacio (y = 90, nueve seguidos) */
+        if (y == 20) st_fx(SFX_ST_ECM, 3, 115, 1); else st_fx(SFX_ST_HYPERSPACE, 7, 474, 1);
+        return;
+    }
     sweep(snd_pitch_from_cycles(c0), snd_pitch_from_cycles(c1), snd_units_from(y, (c0 + c1) / 2), 0, SND_P_BLIP);
 }
 
@@ -181,7 +239,7 @@ void snd_soexpl(int y)
     long t1 = 50 + y, c0, c1;
     if (t1 > 256) t1 = 256;
     c0 = 9 * 51L + 1010; c1 = 9 * t1 + 1010;
-    if (psg_on) psg_fx(SND_FX_EXPL, c0, c1, y ? y : 256, y >= 200 ? SND_P_DEATH : SND_P_EXPL);
+    if (psg_on) { if (y >= 200) st_fx(SFX_ST_EXPLOSION, 6, 299, 0); else st_fx(SFX_ST_EXPLOSION, 5, 50, 0); }
     else sweep(snd_pitch_from_cycles(c0), snd_pitch_from_cycles(c1), snd_units_from(y, (c0 + c1) / 2), 1,
           y >= 200 ? SND_P_DEATH : SND_P_EXPL);
     dornds(y ? y : 256);                         /* DEY; BNE BEEPL4 */
@@ -192,7 +250,12 @@ void snd_sohiss(int y)
 {
     long n = y ? y : 256;
     long p = snd_pitch_from_cycles(965);
-    if (psg_on) psg_fx(SND_FX_NOISE, 965, 965, n, SND_P_BLIP);
+    if (psg_on) {                                /* despegue (dos de 256 clics), misil lanzado (120), misil enemigo (50); los anillos
+                                                    de los tuneles (10) no suenan: ya suena el despegue o el hiperespacio */
+        if (y == 0) st_fx(SFX_ST_LAUNCH, 7, 233, 1);
+        else if (y == 120) st_fx(SFX_ST_MISSILE, 4, 25, 0);
+        else if (y == 50) st_fx(SFX_ST_ALERT, 4, 15, 0);
+    }
     else noise(p - 3, p + 5, snd_units_from(n, 965), SND_P_BLIP);
     dornds(n);
 }
@@ -201,7 +264,7 @@ void snd_sohiss(int y)
 void snd_sobomb(void)
 {
     long p = snd_pitch_from_cycles(1745);
-    if (psg_on) psg_fx(SND_FX_NOISE, 1745, 1745, 25, SND_P_BOMB);
+    if (psg_on) st_fx(SFX_ST_BOMB, 5, 106, 0);
     else noise(p - 3, p + 3, snd_units_from(25, 1745), SND_P_BOMB);
     dornds(25);
 }
@@ -210,18 +273,24 @@ void snd_sobomb(void)
 void snd_lasnoise(void)
 {
     long c0 = 5L * 152 + 21, c1 = 5L * 172 + 21;
-    if (psg_on) { psg_fx(SND_FX_SWEEP, c0, c1, 11, SND_P_LASER); return; }
+    if (psg_on) { st_fx(SFX_ST_LASER, 2, 16, 0); return; }
     sweep(snd_pitch_from_cycles(c0), snd_pitch_from_cycles(c1), snd_units_from(11, (c0 + c1) / 2), 0, SND_P_LASER);
 }
 
-void snd_beep(void) { snd_sobeep(110, 30); }
-void snd_boop(void) { snd_sobeep(255, 99); }
+void snd_beep(void) { snd_sobeep(110, 30); }                     /* con PSG: FX_LOCKED */
+void snd_boop(void) { if (psg_on) st_fx(SFX_ST_ERROR, 1, 6, 0); else snd_sobeep(255, 99); }
 void snd_bell(void)
 {
-    if (psg_on) { psg_fx(SND_FX_TONE, 500, 500, 204, SND_P_UI); return; }      /* ~1 kHz durante ~100 ms */
+    if (psg_on) { st_fx(SFX_ST_KEYCLICK, 1, 1, 0); return; }      /* con PSG: FX_KEYCLICK */
     tone(SND_MIN_PITCH, 2292, SND_P_UI);
 }      /* ~1 kHz durante ~100 ms (2292 pasos de 43,64 us) */
-void snd_exno(void) { snd_soexpl(15); }
+void snd_exno(void) { if (psg_on) { st_fx(SFX_ST_HIT, 3, 7, 0); dornds(15); } else snd_soexpl(15); }   /* con PSG: FX_HIT */
 void snd_exno3(void) { snd_soexpl(40); }
+void snd_ouch(void)                              /* EXNO3 (los mismos DORND); con PSG, FX_SHIELDS */
+{
+    if (!psg_on) { snd_exno3(); return; }
+    st_fx(SFX_ST_SHIELDS, 4, 24, 0);
+    dornds(40);
+}
 void snd_exno2(void) { snd_soexpl(55); }
 void snd_death(void) { snd_soexpl(210); }

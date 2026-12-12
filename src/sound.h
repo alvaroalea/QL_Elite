@@ -51,20 +51,29 @@ void snd_exno3(void);              /* colision, contenedor o misil explotando */
 void snd_exno2(void);              /* nave destruida */
 void snd_death(void);
 
-/* PSG (AY-3-8910 de la QSound y compatibles, libreria qlsound de QL_GamesAPI). snd_init busca la placa; si la hay, todos los efectos
-   van por ella (canal C) en vez de por el BEEP del IPC, y hay musica (canales A y B). Backend: sound_psg.c en el QL; sound_host.c en el
-   PC (sin PSG: snd_psg_init devuelve 0). */
-#define SND_FX_TONE  0     /* tono fijo (c0) */
-#define SND_FX_SWEEP 1     /* barrido de tono de c0 a c1 (ciclos del 6502 por clic) */
-#define SND_FX_EXPL  2     /* explosion: ruido que se apaga y baja de c0 a c1 */
-#define SND_FX_NOISE 3     /* siseo (c0 corto) o bomba (c0 largo): ruido */
+/* PSG (AY-3-8910 de la QSound y compatibles, libreria qlsound de QL_GamesAPI). snd_init busca la placa; si la hay, los efectos son los
+   del Elite de Atari ST (mismo chip; src/sfx_st.c, de tools/gen_st_sfx.py) en el canal C en vez del BEEP del IPC, y la musica es el
+   Danubio azul del ST en los tres canales (mientras suena no hay efectos, como en el ST). Las funciones de arriba conservan los DORND
+   del original con los dos backends. Backend: sound_psg.c en el QL; sound_host.c en el PC (sin PSG: snd_psg_init devuelve 0). */
 int  snd_psg(void);                /* 1 si el sonido va por el PSG */
-void snd_music(int on);            /* musica del ordenador de atraque (el Danubio azul): 1 = sonando (si hay PSG y el sonido esta activo) */
-long snd_fx_ticks(int kind, long cycles, long clicks);   /* duracion en el PSG (cuadros de 20 ms) de un efecto */
+void snd_music(int on);            /* musica del ordenador de atraque (el Danubio azul): 1 = sonando, 0 = se apaga poco a poco */
+void snd_laser_fire(u8 laser);     /* disparo nuestro (LASNOISE): con PSG, pulsos y mineria FX_MULTI_LASER; haz y militar, nada (suenan
+                                      seguidos con snd_flight_cont) */
+void snd_laser_hit_us(void);       /* nos alcanza un laser (LASNOISE en el original): con PSG, FX_SHIELDS */
+void snd_ouch(void);               /* golpe que pasa los escudos o choque con la estacion (EXNO3): con PSG, FX_SHIELDS */
+void snd_cargo(void);              /* propio con PSG (FX_CARGO): carga recogida; sin PSG, nada */
+void snd_jump(void);               /* propio con PSG (FX_SPACEJUMP): salto J; sin PSG, nada */
+void snd_flight_cont(int beam, int speed, int rcs);  /* cada fotograma de vuelo, sonidos continuos del ST (con PSG, si no suena un
+                                      efecto): beam = 2 haz o 3 militar mantenido; speed = velocidad (1..40) si se esta acelerando o
+                                      frenando, -1 si no (motor); rcs = 1 si se gira (propulsores) */
+void snd_cont_stop(void);          /* calla los sonidos continuos (pausa, pantallas, fin del vuelo) */
 int  snd_psg_init(void);           /* backend: 1 si hay PSG y queda listo (con el reloj de 50 Hz enganchado) */
-void snd_psg_fx(int kind, long c0, long c1, long ticks); /* backend: lanza un efecto de ticks cuadros */
+void snd_psg_st(int id);           /* backend: lanza el efecto del ST id (SFX_ST_*) */
+int  snd_psg_busy(void);           /* backend: 1 si suena un efecto (o un bucle) en el canal C */
+void snd_psg_engine(long per, int attack);   /* backend: bucle del motor con periodo per (2 MHz) */
 void snd_psg_off(void);            /* backend: calla el efecto */
-void snd_psg_music(int on);        /* backend: empieza (1) o para (0) el Danubio azul */
+unsigned long snd_psg_ticks(void); /* backend: reloj de 50 Hz (plat_ticks) */
+void snd_psg_music(int on);        /* backend: 1 empieza el Danubio azul, 0 lo apaga poco a poco, -1 lo para */
 
 /* Conversiones (expuestas para pruebas) */
 long snd_pitch_from_cycles(long cycles);          /* ciclos del 6502 entre clics -> pitch QL */

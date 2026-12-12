@@ -682,6 +682,7 @@ static int flight_loop(void)
             }
             if (ch == '=') {                                /* DK4: pausa (FREEZE) y teclas de configuracion */
                 key_ctx_menu();
+                snd_cont_stop();
                 pause_banner(1);
                 config_options_hook = pause_options;
                 config_options_used = 0;
@@ -701,7 +702,7 @@ static int flight_loop(void)
             if (ch == 'p') { dock_auto = 0; ch = -1; }     /* KY20: MA76..MA78 */
             if (ch == 'b') { bomb_key(); ch = -1; }        /* KY12: MA24..MA76 */
             if (ch == 'j') {                                /* KY18: WARP */
-                if (warp()) { mcnt = 1; enc_ev = 0; clear_view(); stars_new(); view_extras(); }
+                if (warp()) { snd_jump(); mcnt = 1; enc_ev = 0; clear_view(); stars_new(); view_extras(); }
                 ch = -1;
             }
             if (ch == KC_ESC) {                             /* KY13: capsula de escape (no en el hiperespacio) */
@@ -716,7 +717,7 @@ static int flight_loop(void)
                 if (sc >= SC_VIEW0 && sc <= SC_VIEW3) change_view(sc - SC_VIEW0);
                 else if (sc == SC_HYPER) start_hyper(0);
                 else if (sc == SC_GHYPER) start_hyper(1);
-                else if (sc >= 0) { if (flight_screens(sc) == FL_QUIT) { key_ctx_menu(); return FL_QUIT; } }
+                else if (sc >= 0) { snd_cont_stop(); if (flight_screens(sc) == FL_QUIT) { key_ctx_menu(); return FL_QUIT; } }
             }
         }
         space_view = (u8)view;
@@ -725,6 +726,12 @@ static int flight_loop(void)
         snd_music(dock_auto != 0);                          /* con PSG: el Danubio azul mientras atraca el ordenador */
         space_controls(&c);                                 /* ALPHA, BETA y velocidad */
         laser_fire((u8)view, c.fire);                       /* parte 3: disparo (LASLI) */
+        {                                                   /* con PSG, los sonidos continuos del ST: haz mantenido, motor y propulsores */
+            u8 l = laser[view & 3];
+            snd_flight_cont((c.fire && (l & 0x80) && gntmp < 242 && combat_view_on) ? (l == LASER_MIL ? 3 : 2) : 0,
+                            ((c.speed_up && zDELTA < 40) || (c.slow_down && zDELTA > 1)) ? (int)zDELTA : -1,
+                            c.roll_left | c.roll_right | c.pitch_up | c.pitch_down);
+        }
         ev = space_step();                                  /* naves (HITCH, danos, choques), radar, energia, parte 15 */
         if (ev & SPACE_EV_DOCK) { snd_off(); key_ctx_menu(); return FL_DOCK; }       /* por la ranura: DOENTRY */
         if (ev & SPACE_EV_DEATH) { flight_death(); key_ctx_menu(); return FL_DEATH; }
@@ -812,6 +819,7 @@ int flight_run(void)
     view_set_native(1);
     ships_spblb_hook = dash_spblb;                          /* NWSPS y KS4 encienden y apagan la S */
     r = flight_loop();
+    snd_cont_stop();
     snd_music(0);
     if (r == FL_DOCK) dock_tunnel();                       /* entrada en la estacion */
     ships_spblb_hook = 0;
